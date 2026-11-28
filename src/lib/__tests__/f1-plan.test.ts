@@ -111,6 +111,6 @@ describe("F1 playback plan", () => {
   });
 
   it("preconnects to the first enabled absolute server only", () => {
-    expect(getF1PreconnectOrigin()).toBe("https://trend8.st");
+    expect(getF1PreconnectOrigin()).toBe("https://pijirege.st");
   });
 });
