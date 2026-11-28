@@ -535,10 +535,14 @@ plan is serialized into the watch page on the server.
 
 The "FlyEmbed Auto" entry points at the same-origin resolver
 `/api/f1/flyembed`, which reads `https://ovogoal.pages.dev/api/v2/flyembed2.json`,
-picks the current F1 event and redirects to its `flyembed.cfd` embed. When the
-feed has no F1 event, it redirects to `/f1/live-placeholder.html` instead of
-showing JSON. Only `https://flyembed.cfd` / `https://www.flyembed.cfd` URLs are
-accepted.
+picks the current F1 event and redirects to its embed. When the feed has no F1
+event, it redirects to `/f1/live-placeholder.html` instead of showing JSON.
+
+FlyEmbed rotates domains when a host gets blocked (`flyembed.click` →
+`flyembed.cfd` → `flyembed.sbs`), so the resolver accepts any HTTPS
+`flyembed.<tld>` / `www.flyembed.<tld>` host rather than one pinned domain.
+Lookalikes (`flyembed.cfd.evil.test`, `notflyembed.sbs`) are rejected. Keep the
+`frame-src` list in `next.config.mjs` in sync when a new domain appears.
 
 To test:
 

@@ -8,7 +8,7 @@ import "server-only";
 // directly would show JSON. This module picks the current F1 event and returns
 // its embed URL; /api/f1/flyembed then redirects the iframe to it.
 //
-// Only flyembed.cfd embed URLs are accepted. Anything else — another host, a
+// Only FlyEmbed embed URLs are accepted. Anything else — another host, a
 // non-HTTPS URL, a malformed entry — falls back to the local placeholder page.
 // ---------------------------------------------------------------------------
 
@@ -18,7 +18,15 @@ export const FLYEMBED_FEED_URL =
 /** Local page shown when FlyEmbed has no usable F1 event. */
 export const F1_PLACEHOLDER_PATH = "/f1/live-placeholder.html";
 
-const ALLOWED_HOSTS = new Set(["flyembed.cfd", "www.flyembed.cfd"]);
+/**
+ * FlyEmbed rotates its domain whenever a host gets blocked — the API docs have
+ * announced `flyembed.click` → `flyembed.cfd` → `flyembed.sbs` so far. Pinning
+ * one TLD makes the resolver silently fall back to the placeholder the day the
+ * feed moves, so match the brand instead: exactly `flyembed.<tld>` (optionally
+ * `www.`). Lookalikes such as `flyembed.cfd.evil.test` or `notflyembed.sbs`
+ * still fail.
+ */
+const FLYEMBED_HOST_PATTERN = /^(?:www\.)?flyembed\.[a-z]{2,}$/;
 const REQUEST_TIMEOUT_MS = 4_500;
 const FEED_REVALIDATE_SECONDS = 30;
 
@@ -28,13 +36,14 @@ type FetchLike = (
   init?: RequestInit & { next?: { revalidate?: number } }
 ) => Promise<Response>;
 
-/** True for an HTTPS embed URL on the FlyEmbed host. */
+/** True for an HTTPS embed URL on a FlyEmbed host. */
 export function isAllowedFlyEmbedUrl(value: unknown): value is string {
   if (typeof value !== "string") return false;
   try {
     const url = new URL(value);
     return (
-      url.protocol === "https:" && ALLOWED_HOSTS.has(url.hostname.toLowerCase())
+      url.protocol === "https:" &&
+      FLYEMBED_HOST_PATTERN.test(url.hostname.toLowerCase())
     );
   } catch {
     return false;

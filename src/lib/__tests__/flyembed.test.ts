@@ -31,18 +31,23 @@ const F1_EVENT = {
   League: "Formula 1",
   Team1: "Max Verstappen",
   Team2: "Lando Norris",
-  IframeURL: "https://flyembed.cfd/embed/45.php",
+  IframeURL: "https://flyembed.sbs/embed/45.php",
 };
 
 describe("isAllowedFlyEmbedUrl", () => {
-  it("accepts only HTTPS FlyEmbed hosts", () => {
+  it("accepts HTTPS FlyEmbed hosts across domain rotations", () => {
+    // Current domain (flyembed.click → flyembed.cfd → flyembed.sbs).
+    expect(isAllowedFlyEmbedUrl("https://flyembed.sbs/embed/1.php")).toBe(true);
+    expect(isAllowedFlyEmbedUrl("https://www.flyembed.sbs/embed/1.php")).toBe(true);
+    // Older hosts stay accepted so a feed pointing back at one keeps working.
     expect(isAllowedFlyEmbedUrl("https://flyembed.cfd/embed/1.php")).toBe(true);
     expect(isAllowedFlyEmbedUrl("https://www.flyembed.cfd/embed/1.php")).toBe(true);
   });
 
   it("rejects other hosts, schemes and non-strings", () => {
-    expect(isAllowedFlyEmbedUrl("http://flyembed.cfd/embed/1.php")).toBe(false);
-    expect(isAllowedFlyEmbedUrl("https://flyembed.cfd.evil.test/embed/1.php")).toBe(false);
+    expect(isAllowedFlyEmbedUrl("http://flyembed.sbs/embed/1.php")).toBe(false);
+    expect(isAllowedFlyEmbedUrl("https://flyembed.sbs.evil.test/embed/1.php")).toBe(false);
+    expect(isAllowedFlyEmbedUrl("https://notflyembed.sbs/embed/1.php")).toBe(false);
     expect(isAllowedFlyEmbedUrl("javascript:alert(1)")).toBe(false);
     expect(isAllowedFlyEmbedUrl(null)).toBe(false);
     expect(isAllowedFlyEmbedUrl(42)).toBe(false);
@@ -66,7 +71,7 @@ describe("resolveFlyEmbedUrl", () => {
   it("returns the current F1 embed URL", async () => {
     await expect(
       resolveFlyEmbedUrl(fakeFetch([{ Sport: "Soccer" }, F1_EVENT]))
-    ).resolves.toBe("https://flyembed.cfd/embed/45.php");
+    ).resolves.toBe("https://flyembed.sbs/embed/45.php");
   });
 
   it("falls back when the feed has no F1 event", async () => {

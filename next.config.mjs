@@ -118,6 +118,10 @@ const nextConfig = {
       "https://thedaddy.li",
       "https://westreamf1.st",
       "https://westreamf1.com",
+      "https://flyembed.sbs",
+      "https://www.flyembed.sbs",
+      // Legacy FlyEmbed hosts — the resolver still accepts the brand's older
+      // domains so a feed that briefly points back at one keeps working.
       "https://flyembed.cfd",
       "https://www.flyembed.cfd",
       "https://embdlol.st",

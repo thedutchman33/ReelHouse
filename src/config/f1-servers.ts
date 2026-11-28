@@ -37,7 +37,7 @@ export const F1_SERVERS: readonly F1ServerConfig[] = [
     // Default server. The event page frames Trendy48 → Gistero → Ehgembxe,
     // which resolves the live Sky Sports F1 token inside the frame; framing
     // the inner Trendy48 URL directly is refused outside Trend8's own pages.
-    url: "https://trend8.st/event/m-f1-las-vegas-gp",
+    url: "https://pijirege.st/event/m-f1-qatar-gp",
     priority: 90,
   },
   {
@@ -50,6 +50,8 @@ export const F1_SERVERS: readonly F1ServerConfig[] = [
     id: "flyembed-auto",
     name: "FlyEmbed Auto",
     // Same-origin resolver: finds the current F1 event in FlyEmbed's feed.
+    // The provider rotates domains when blocked (click → cfd → sbs), so the
+    // resolver follows the flyembed.* brand instead of pinning one host.
     url: "/api/f1/flyembed",
     priority: 110,
   },
@@ -62,14 +64,22 @@ export const F1_SERVERS: readonly F1ServerConfig[] = [
   {
     id: "flyembed-45",
     name: "Fox Sports HD",
-    url: "https://flyembed.cfd/embed/45.php",
+    // Was a fixed FlyEmbed channel on flyembed.cfd. On flyembed.sbs the channel
+    // number is assigned per event (44/45 are NHL games today), so a static URL
+    // no longer points at F1. Use FlyEmbed Auto above.
+    url: "https://flyembed.sbs/embed/45.php",
     priority: 130,
+    enabled: false,
+    note: "Channel ID is per-event now — use FlyEmbed Auto",
   },
   {
     id: "flyembed-44",
     name: "FlyEmbed 44 (Italian)",
-    url: "https://flyembed.cfd/embed/44.php",
+    // Same as above: the old cfd channel numbers do not carry over to sbs.
+    url: "https://flyembed.sbs/embed/44.php",
     priority: 140,
+    enabled: false,
+    note: "Channel ID is per-event now — use FlyEmbed Auto",
   },
 
   // --- DaddyLiveHD (Sky Sports F1 UK, channel 60) -------------------------
