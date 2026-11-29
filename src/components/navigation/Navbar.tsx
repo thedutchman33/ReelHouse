@@ -17,6 +17,7 @@ import {
   TvIcon,
 } from "@/components/library/icons";
 import { SearchIcon } from "@/components/player/icons";
+import { RevibeMark } from "@/components/revibe/RevibeMark";
 import SearchOverlay from "@/components/search/SearchOverlay";
 import F1SectionNav from "@/components/f1/F1SectionNav";
 import CricketSectionNav from "@/components/cricket/CricketSectionNav";
@@ -48,6 +49,7 @@ type NavIcon =
   | "f1"
   | "cricket"
   | "games"
+  | "revibe"
   | "list";
 
 interface NavLink {
@@ -121,6 +123,9 @@ const LINKS: NavLink[] = [
     match: (p) => p === "/games" || p.startsWith("/games/"),
   },
   { href: "/my-list", label: "My List", icon: "list" },
+  // Revibe (music app) sits after My List; its mark is the equalizer-bar app
+  // icon, drawn in the navbar's white icon colour.
+  { href: "/revibe", label: "ReVibe", icon: "revibe" },
 ];
 
 // Section tints, legible on the dark bar; hover brightens one step.
@@ -201,6 +206,9 @@ function NavGlyph({ icon }: { icon: NavIcon }) {
       return <GameShapesIcon size={PRIMARY_ICON_SIZE} strokeWidth={PRIMARY_ICON_STROKE} />;
     case "list":
       return <BookmarkIcon size={PRIMARY_ICON_SIZE} strokeWidth={PRIMARY_ICON_STROKE} />;
+    case "revibe":
+      // Filled mark, so it keeps the row's white tint via currentColor.
+      return <RevibeMark size={PRIMARY_ICON_SIZE} />;
   }
 }
 
@@ -493,8 +501,10 @@ export default function Navbar({
   }, []);
 
   // The watch route is a standalone player page (reference pattern): a floating
-  // Back chip instead of the site navbar.
-  if (pathname.startsWith("/watch")) {
+  // Back chip instead of the site navbar. /revibe brings its own sticky header
+  // to match its landing-page design, so the site bar stays out of the way
+  // there too (the route is still reached from the Revibe nav item).
+  if (pathname.startsWith("/watch") || pathname.startsWith("/revibe")) {
     return <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />;
   }
 
