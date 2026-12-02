@@ -640,11 +640,20 @@
    First-paint brand splash.
 
    Rendered visible in the server HTML, so it covers the page while the
-   homepage streams in behind it. BootSplash marks it data-ready once the
-   document is interactive plus a short minimum (fonts and the network get a
-   hard ceiling). The CSS animation is a
-   failsafe: even if the client bundle never runs, the splash releases at 7s
-   instead of leaving the site behind a black screen.
+   homepage streams in behind it. The curtain lifts on a CSS TIMER, not on
+   hydration: it fades at 1.1s and stops taking taps at 1.44s, both measured
+   from the splash's own first paint. That is the whole point — on a slow link
+   the client bundle is several seconds away, and while the curtain is up
+   (z-index 10000, pointer-events: auto) every tap on a perfectly good
+   server-rendered <a> is swallowed. Once the curtain is down early, those
+   links work with no JavaScript at all; only React-only controls (buttons,
+   inputs) stay inert until hydration finishes.
+
+   BootSplash still marks it data-ready, but that can only make the curtain
+   vanish SOONER (a repeat visit in the same tab holds it 240ms, and a warm
+   load that hydrates in under a second releases at once). It can never hold
+   the curtain up past the CSS timer, and the CSS path also means a failed
+   chunk can no longer strand the site behind a black screen.
 --------------------------------------------------------------------------- */
 .rh-boot-splash {
   position: fixed;
@@ -668,7 +677,15 @@
     #050505;
   opacity: 1;
   visibility: visible;
-  animation: rhBootFailsafe 380ms ease 7000ms forwards;
+  /* One animation, 1440ms: hold the brand for 1100ms, fade over the last
+     340ms, then stop painting and stop taking taps. The 1100 must stay in
+     sync with MIN_VISIBLE_MS in BootSplash.tsx.
+     It has to be ONE animation with a real duration. A separate 0–1ms
+     "release" animation with fill:forwards does NOT apply its filled discrete
+     values in Chrome — measured: opacity and pointer-events landed, visibility
+     stayed visible, so the curtain was invisible and transparent to taps but
+     still announced itself to assistive tech. */
+  animation: rhBootSplashRelease 1440ms ease 0ms forwards;
 }
 .rh-boot-splash::before {
   content: "";
@@ -771,8 +788,24 @@
     width: 93%;
   }
 }
-@keyframes rhBootFailsafe {
-  to {
+/* Discrete properties (visibility, pointer-events) flip at the MID-POINT of
+   the keyframe segment they are declared in. They are therefore pinned to
+   "visible / auto" up to 99% — 1425.6ms, by which point opacity has already
+   reached 0 — and only flip at 100%. Declaring them only at 100% instead would
+   flip them at ~1270ms and hide the splash halfway through its own fade. */
+@keyframes rhBootSplashRelease {
+  0%,
+  76.4% {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+  99% {
+    opacity: 0;
+    visibility: visible;
+    pointer-events: auto;
+  }
+  100% {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;

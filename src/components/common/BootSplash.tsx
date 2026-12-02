@@ -13,19 +13,33 @@ import { useEffect, useState } from "react";
 // It used to wait for window `load`, which on this site means every hero
 // backdrop (350–405 KB each), the logo and the fonts — several seconds of a
 // curtain that also swallows taps, because it sits at z-index 10000 with
-// pointer-events: auto. It now waits only for the DOM to be interactive
-// (styles + markup, i.e. DOMContentLoaded, which is when the server-rendered
-// <a> tags under it start working) and holds a hard ceiling from first paint.
+// pointer-events: auto.
 //
-// It is deliberately independent of hydration. A CSS failsafe fades it out
-// after 7s even if the client bundle never executes, so a broken chunk can
-// never leave the site behind a permanent black screen.
+// It now waits for nothing JavaScript controls. The curtain lifts on a CSS
+// timer (.rh-boot-splash in globals.css): fade at 1.1s, taps accepted at
+// 1.44s, both measured from the splash's own first paint. That is what makes
+// an early tap work on a slow link — the server-rendered <a> tags are already
+// underneath it, so once the curtain stops taking pointer events a finger
+// reaches a real link and the browser does a normal navigation, with no
+// hydration involved. Before this, the release lived in the effect below, so
+// it could not start until React hydrated (~6s at 400kbps) and the CSS
+// failsafe only fired at 7s: every tap in between hit the curtain and died.
+//
+// This effect is now only a SHORTENER: it can drop the curtain early (a repeat
+// visit in the same tab, or a warm load that hydrates in under a second) but
+// it can never hold it up. The CSS timer also means a client bundle that never
+// executes can no longer strand the site behind a black screen.
 //
 // PageLoader (the neon wordmark) is still the route-transition loader. This
 // one only runs once, on the initial document load.
 // ---------------------------------------------------------------------------
 
-/** Keep the brand on screen long enough to read, measured from first paint. */
+/**
+ * Keep the brand on screen long enough to read, measured from first paint.
+ * Must match the 1100ms hold in .rh-boot-splash's fade animation — CSS is what
+ * actually releases the curtain; this constant only lets the effect release it
+ * EARLIER than that (repeat visits) and keep the two timings in one place.
+ */
 const MIN_VISIBLE_MS = 1100;
 
 /** A repeat visit in the same tab already knows the brand — barely hold it. */
