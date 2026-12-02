@@ -1,18 +1,27 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import PosterImage from "@/components/media/PosterImage";
 import TrackButton from "@/components/media/TrackButton";
 import WatchlistButton from "@/components/media/WatchlistButton";
 import PlayButton from "@/components/detail/PlayButton";
 import ReleaseNotice from "@/components/detail/ReleaseNotice";
-import TrailerLightbox from "@/components/playback/TrailerLightbox";
 import ReviewButton from "@/components/reviews/ReviewButton";
 import { StarIcon } from "@/components/player/icons";
 import { moctaleContentUrl } from "@/lib/moctale";
 import type { ReleaseNotice as ReleaseNoticeModel } from "@/lib/release-notice";
 import { formatRating, formatRuntime, yearOf } from "@/lib/utils";
 import type { Media, MediaSummary } from "@/types";
+
+// The trailer player (portal + YouTube iframe + its option list) is only ever
+// needed after a click, and it already renders `null` while closed. Importing
+// it on demand keeps its JS out of the detail page's initial bundle; mounting
+// it only when open means the chunk is requested at click time.
+const TrailerLightbox = dynamic(
+  () => import("@/components/playback/TrailerLightbox"),
+  { ssr: false }
+);
 
 // Detail hero, set in the same language as the homepage hero: official title
 // logo artwork over the backdrop (Bebas fallback), ★ · year · certification
@@ -232,9 +241,9 @@ export default function DetailHero({
         </div>
       </div>
 
-      {trailer && (
+      {trailer && trailerOpen && (
         <TrailerLightbox
-          open={trailerOpen}
+          open
           onClose={() => setTrailerOpen(false)}
           trailerKey={trailer.key}
           trailerName={trailer.name}

@@ -640,8 +640,9 @@
    First-paint brand splash.
 
    Rendered visible in the server HTML, so it covers the page while the
-   homepage streams in behind it. BootSplash marks it data-ready once window
-   load, fonts and a short minimum have all passed. The CSS animation is a
+   homepage streams in behind it. BootSplash marks it data-ready once the
+   document is interactive plus a short minimum (fonts and the network get a
+   hard ceiling). The CSS animation is a
    failsafe: even if the client bundle never runs, the splash releases at 7s
    instead of leaving the site behind a black screen.
 --------------------------------------------------------------------------- */

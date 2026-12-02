@@ -1,9 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import MediaCard from "@/components/media/MediaCard";
-import TrailerLightbox from "@/components/playback/TrailerLightbox";
 import type { MediaSummary } from "@/types";
+
+// Code-split for the same reason as the detail hero's: it is a click-only
+// modal that renders `null` while closed, so neither its JS nor its iframe
+// belongs in the watch route's initial payload.
+const TrailerLightbox = dynamic(
+  () => import("@/components/playback/TrailerLightbox"),
+  { ssr: false }
+);
 
 // Trailer + recommendations (reference anatomy, REA-verified): an "Official
 // Trailer" block — display heading, subtitle, OFFICIAL badge and a 16:9 glass
@@ -77,13 +85,15 @@ export function TrailerSection({
         </div>
       </div>
 
-      <TrailerLightbox
-        open={open}
-        onClose={() => setOpen(false)}
-        trailerKey={trailerKey}
-        trailerName={trailerName}
-        returnFocusTo={triggerRef}
-      />
+      {open && (
+        <TrailerLightbox
+          open
+          onClose={() => setOpen(false)}
+          trailerKey={trailerKey}
+          trailerName={trailerName}
+          returnFocusTo={triggerRef}
+        />
+      )}
     </section>
   );
 }

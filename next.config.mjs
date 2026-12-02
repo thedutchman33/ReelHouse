@@ -34,6 +34,20 @@ function selfOrigins() {
 const nextConfig = {
   reactStrictMode: true,
   allowedDevOrigins: selfOrigins(),
+  experimental: {
+    // Client router cache (the thing that makes an SPA feel instant). Next's
+    // default for dynamic routes is 0 seconds: every back/forward, every
+    // revisit to /watch/[type]/[id], /search, /my-list, /trailers or any other
+    // per-request route re-fetched its RSC payload from the server, so the
+    // browser sat on the old page until the response landed.
+    //
+    // 30s is safe for this app because every one of those routes is keyed by
+    // its full URL (?q=, ?s=/?e=/?t=) and re-reads anything genuinely live on
+    // the client: playback progress comes from localStorage, the server render
+    // only resolves the starting plan. `static` is already 300s by default;
+    // pinned here so both halves of the policy are explicit.
+    staleTimes: { dynamic: 30, static: 300 },
+  },
   // Poster/backdrop art is loaded as plain <img> in V1 so the app renders
   // with zero server-side image fetching (works fully offline with mock data).
   // When you move to live TMDB + an image CDN, switch <PosterImage> to

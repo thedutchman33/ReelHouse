@@ -9,9 +9,8 @@ import WatchDock from "@/components/playback/WatchDock";
 import ServerPanel from "@/components/playback/ServerPanel";
 import WatchDetails from "@/components/playback/WatchDetails";
 import WatchEpisodes from "@/components/playback/WatchEpisodes";
-import MoctaleInsights from "@/components/reviews/MoctaleInsights";
+import MoctaleInsightsLive from "@/components/reviews/MoctaleInsightsLive";
 import { RecommendationsSection, TrailerSection } from "@/components/playback/WatchExtras";
-import type { MoctaleSnapshot } from "@/lib/moctale";
 import { formatRuntime, isLiveMediaType } from "@/lib/utils";
 import type { EpisodeRef } from "@/lib/library";
 import { markPlaybackStarted, progressKey, readProgress } from "@/lib/library";
@@ -154,15 +153,12 @@ export default function PlaybackContainer({
   initialEpisodeNumber,
   initialSeconds,
   backHref,
-  moctale = null,
 }: {
   type: MediaType;
   media: MediaSummary;
   /** Full detail record (cast, tagline, recommendations) for the info section
       below the player. Optional so playback keeps working without it. */
   detail?: Media | null;
-  /** Real Moctale snapshot; absent when the title is not on Moctale. */
-  moctale?: MoctaleSnapshot | null;
   overview?: string;
   runtime?: number;
   seasons: Season[];
@@ -986,10 +982,15 @@ export default function PlaybackContainer({
           )}
 
           {/* Community Vibe Chart, Moctale Meter and most-liked reviews
-              (detail-page layout, watch placement directly under details). */}
-          {moctale ? (
-            <MoctaleInsights snapshot={moctale} surface="watch" />
-          ) : null}
+              (detail-page layout, watch placement directly under details).
+              Fetched after the player paints: this route is rendered per
+              request, and waiting on the Moctale scrape here delayed the
+              player itself. Renders nothing until the snapshot exists. */}
+          <MoctaleInsightsLive
+            type={type}
+            tmdbId={media.tmdbId}
+            surface="watch"
+          />
         </div>
       </div>
 

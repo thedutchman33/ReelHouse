@@ -19,6 +19,8 @@ const USER_AGENT =
 const HTML_ACCEPT =
   "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
 const CACHE_TTL_MS = 60 * 60 * 1000;
+/** Same hour, expressed for Next's fetch data cache (seconds). */
+const CACHE_TTL_S = CACHE_TTL_MS / 1000;
 const FAILURE_TTL_MS = 5 * 60 * 1000;
 const REVIEW_CACHE_TTL_MS = 60 * 60 * 1000;
 const REVIEW_FAILURE_TTL_MS = 5 * 60 * 1000;
@@ -64,7 +66,14 @@ async function fetchTextWithNode(
 ): Promise<string | null> {
   try {
     const response = await fetch(url, {
-      cache: "no-store",
+      // NOT `cache: "no-store"`. A no-store fetch inside a server component
+      // opts the whole route out of static rendering, which is why
+      // /movie/[id], /tv/[id] and /anime/[id] answered `private, no-store`
+      // with `x-vercel-cache: MISS` on every hit despite their `revalidate`
+      // export — every visit re-ran this scrape (~1.1s) before any HTML.
+      // An hour matches this module's own snapshot TTL below, so caching here
+      // changes nothing about how fresh the data can be.
+      next: { revalidate: CACHE_TTL_S },
       headers: {
         accept,
         "accept-language": "en-US,en;q=0.9",

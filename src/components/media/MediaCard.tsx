@@ -21,6 +21,16 @@ import type { MediaSummary } from "@/types";
 // appears centered, and the title fades in over a bottom gradient. On touch
 // devices the hover chrome is hidden and a small caption below the poster
 // keeps every card identifiable.
+// Touch devices never hover, so a hover-only intent prefetch means a phone tap
+// always pays the full server render. These cards prefetch as they scroll near
+// the viewport instead — capped per page load so the home page's request burst
+// stays bounded (the reason prefetching was disabled in the first place).
+const TOUCH_PREFETCH_BUDGET = 6;
+let touchPrefetchLeft = TOUCH_PREFETCH_BUDGET;
+
+/** Delay between hover/focus and the full prefetch (ms). */
+const HOVER_INTENT_MS = 120;
+
 export default function MediaCard({
   item,
   linkRoot,
@@ -35,6 +45,7 @@ export default function MediaCard({
   // so the card the viewer is actually about to open is ready by click time.
   const [prefetchActive, setPrefetchActive] = useState(false);
   const prefetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -42,12 +53,39 @@ export default function MediaCard({
     };
   }, []);
 
+  // Touch/no-hover pointers: prefetch once the card is close to the viewport.
+  // `pointerdown` alone would only buy the ~100ms between tap and click; this
+  // buys the whole scroll pause before it.
+  useEffect(() => {
+    if (prefetchActive || touchPrefetchLeft <= 0) return;
+    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    if (!window.matchMedia?.("(hover: none)").matches) return;
+
+    const node = cardRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        if (touchPrefetchLeft <= 0) return;
+        touchPrefetchLeft -= 1;
+        setPrefetchActive(true);
+      },
+      { rootMargin: "0px 0px 240px 0px" }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [prefetchActive]);
+
   const beginIntentPrefetch = () => {
     if (prefetchActive || prefetchTimer.current) return;
     prefetchTimer.current = setTimeout(() => {
       prefetchTimer.current = null;
       setPrefetchActive(true);
-    }, 350);
+    }, HOVER_INTENT_MS);
   };
 
   const cancelIntentPrefetch = () => {
@@ -66,7 +104,7 @@ export default function MediaCard({
   const year = yearOf(item.releaseDate);
 
   return (
-    <div className="group relative w-full">
+    <div ref={cardRef} className="group relative w-full">
       {/* prefetch={false}: a home page renders ~200 of these cards, and Next
           prefetched every one that entered the viewport — 39 RSC requests on a
           single home load, each a route render competing with the hero image.
@@ -79,6 +117,7 @@ export default function MediaCard({
         onMouseEnter={beginIntentPrefetch}
         onMouseLeave={cancelIntentPrefetch}
         onFocus={() => setPrefetchActive(true)}
+        onPointerDown={() => setPrefetchActive(true)}
         className="block focus-visible:outline-none"
       >
         <div className="poster-frame">

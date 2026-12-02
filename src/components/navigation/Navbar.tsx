@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Logo from "@/components/brand/Logo";
 import AuthStatus from "@/components/auth/AuthStatus";
 import TrackingBell from "@/components/notifications/TrackingBell";
@@ -470,6 +470,9 @@ export default function Navbar({
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
+  // Destinations already asked for; the idle prefetch must never repeat one.
+  const prefetchedHrefs = useRef(new Set<string>());
   const { feed, now } = useLiveWindows();
   const live: LiveFlags = {
     f1: Boolean(feed.f1 && now && windowIsLive(feed.f1, now)),
@@ -482,6 +485,45 @@ export default function Navbar({
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  // Prefetch the section destinations once the page is idle.
+  //
+  // Every link above opts out of Next's viewport prefetch (prefetch={false}) so
+  // a first paint is not followed by 39 competing RSC requests, which is the
+  // right call for the rows of posters — but it also means a navbar tap used to
+  // start from zero: the router had to fetch the payload, then render, which is
+  // exactly the ~1s pause a tap had. This runs after the page is interactive
+  // (requestIdleCallback), once per destination, so the bar's own targets are
+  // already in the client router cache by the time anyone reaches for them.
+  // /f1 stays out (see its prefetch:false note — prefetching it pulls its
+  // unused font faces), and the current route is skipped.
+  useEffect(() => {
+    const targets = LINKS.filter(
+      (link) => link.prefetch !== false && link.href !== pathname
+    ).map((link) => link.href);
+    if (targets.length === 0) return;
+
+    let cancelled = false;
+    const run = () => {
+      if (cancelled) return;
+      for (const href of targets) {
+        if (prefetchedHrefs.current.has(href)) continue;
+        prefetchedHrefs.current.add(href);
+        router.prefetch(href);
+      }
+    };
+
+    const canIdle = typeof window.requestIdleCallback === "function";
+    const handle = canIdle
+      ? window.requestIdleCallback(run, { timeout: 2500 })
+      : window.setTimeout(run, 1200);
+
+    return () => {
+      cancelled = true;
+      if (canIdle) window.cancelIdleCallback(handle);
+      else window.clearTimeout(handle);
+    };
+  }, [router, pathname]);
 
   // "/" opens the search overlay from anywhere on the page.
   useEffect(() => {

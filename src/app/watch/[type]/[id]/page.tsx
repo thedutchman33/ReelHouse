@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PlaybackContainer from "@/components/playback/PlaybackContainer";
-import { getMoctaleSnapshot } from "@/lib/moctale-server";
 import { getMediaDetail } from "@/lib/tmdb";
 import { getPlaybackPlan } from "@/lib/providers";
 import type { MediaSummary, MediaType } from "@/types";
@@ -43,7 +42,10 @@ export default async function WatchPage({
 
   const media = await getMediaDetail(type, tmdbId);
   if (!media) notFound();
-  const moctale = await getMoctaleSnapshot(media);
+  // Deliberately no Moctale scrape here. This route is per request (?s/?e/?t),
+  // so awaiting it put the scrape (~0.8–1.1s cold) in front of the player.
+  // PlaybackContainer fetches the same snapshot from /api/moctale/snapshot and
+  // fills its insights card in below the player.
 
   const summary: MediaSummary = {
     id: media.id,
@@ -107,7 +109,6 @@ export default async function WatchPage({
       initialSeasonNumber={seasonNum}
       initialEpisodeNumber={epNum}
       initialSeconds={initialSeconds}
-      moctale={moctale}
       backHref={`/${type}/${tmdbId}`}
       />
     </div>
