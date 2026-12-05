@@ -23,6 +23,7 @@ import PlaybackContainer from "@/components/playback/PlaybackContainer";
 import type { Media, MediaRow as RowType, MediaSummary, Season } from "@/types";
 import type { PlaybackPlan } from "@/lib/playback/types";
 import { apiGet, useApi } from "../lib/api";
+import { usePageTitle } from "../lib/page-title";
 import { NotFoundView } from "./misc";
 
 const ROW_EYEBROWS: Record<string, string> = {
@@ -163,6 +164,7 @@ export function BrowsePage() {
 export function SearchPage() {
   const params = useSearchParams();
   const query = params.get("q") ?? "";
+  usePageTitle(query ? `Search Results for ${query} | REELHOUSE` : "Search | REELHOUSE");
   return <SearchClient initialQuery={query} />;
 }
 
@@ -179,6 +181,7 @@ function DetailLoading() {
 
 export function DetailPage({ type, id }: { type: string; id: string }) {
   const { data, error, loading } = useApi<Media>(`/api/media/${type}/${id}`);
+  usePageTitle(data ? `${data.title} | REELHOUSE` : null);
   // The Moctale snapshot is a separate, slow scrape on purpose: the detail page
   // used to await it during SSR (~1.1s cold), which is exactly the latency this
   // migration removes. It fills in below the fold once it arrives.
@@ -200,6 +203,7 @@ export function WatchPage({ type, id }: { type: string; id: string }) {
   const episode = params.get("e") ?? "";
   const startAt = params.get("t") ?? "";
   const { data: media, error } = useApi<Media>(`/api/media/${type}/${id}`);
+  usePageTitle(media ? `${media.title} Watch | REELHOUSE` : null);
   // <PlaybackContainer> reads `providers` (the configured servers) and
   // `candidates` (their expanded URLs), so the plan type is PlaybackPlan — not
   // the old {servers} shape, which left the picker empty.

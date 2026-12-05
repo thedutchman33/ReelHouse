@@ -9,6 +9,7 @@ import ToastHost from "@/components/common/ToastHost";
 import Footer from "@/components/common/Footer";
 import { RouterProvider, usePathname } from "./router";
 import { matchRoute } from "./routes";
+import { titleForRoute, usePageTitle } from "./lib/page-title";
 
 // Route-level code splitting. The four catalog groups are separate chunks so a
 // visit to /games never downloads the player, and the home page never downloads
@@ -49,6 +50,7 @@ const misc = {
 function RouteView() {
   const pathname = usePathname();
   const match = matchRoute(pathname);
+  usePageTitle(titleForRoute(match));
 
   let element: React.ReactNode;
   switch (match?.name) {

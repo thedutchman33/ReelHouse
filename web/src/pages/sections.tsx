@@ -32,6 +32,7 @@ import { useEffect } from "react";
 import type { MediaSummary, PlaybackServer } from "@/types";
 import { Link } from "../router";
 import { useApi } from "../lib/api";
+import { usePageTitle } from "../lib/page-title";
 
 export function CricketPage() {
   return (
@@ -423,6 +424,7 @@ export function WatchLivePage({ kind }: { kind: "f1" | "cricket" }) {
   );
 
   const title = kind === "f1" ? "Formula 1 Live" : "Cricket Live";
+  usePageTitle(`${title} Watch | REELHOUSE`);
   const media: MediaSummary = {
     id: kind === "f1" ? "f1-live" : "cricket-live",
     tmdbId: 0,
