@@ -156,7 +156,7 @@ export default function WatchDock({
           </svg>
         </button>
 
-        {!isLive && <TrackButton item={media} variant="dock" surface="watch" />}
+        {!isLive && <TrackButton item={media} variant="dock" />}
         {!isLive && <WatchlistButton item={media} variant="dock" />}
 
         {/* Download (reference behavior: opens vidvault.to for this title). */}

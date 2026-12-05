@@ -94,7 +94,7 @@
 
 ```mermaid
 flowchart LR
-    V([Viewer]) -->|HTTPS| E{{Vercel edge<br/>prerendered shell · ISR 5m/1h}}
+    V([Viewer]) -->|HTTPS| E{{Cloudflare edge<br/>static SPA shell · cached}}
     E -->|HTML · CDN-fast| B[Browser shell]
     B -->|hydrate| C[Client React]
     C -->|/api/browse<br/>s-maxage=300| T[(TMDB discover)]
@@ -235,7 +235,7 @@ Moctale community data is optional. `MOCTALE_COOKIE` is a signed-in `moctale.in`
 <tr>
 <td align="center" width="170"><a href="PROGRESS.md"><b>PROGRESS.md</b></a><br/><sub>the project's source of truth</sub></td>
 <td align="center" width="170"><a href="docs/video-provider-setup.md"><b>video-provider-setup</b></a><br/><sub>five slots, operator decision</sub></td>
-<td align="center" width="170"><a href="docs/deployment.md"><b>deployment</b></a><br/><sub>Vercel / proxy / SITE_URL</sub></td>
+<td align="center" width="170"><a href="docs/deployment.md"><b>deployment</b></a><br/><sub>Cloudflare / proxy / SITE_URL</sub></td>
 <td align="center" width="170"><a href="docs/phase-2.md"><b>phase-2.md</b></a><br/><sub>supabase + sync design</sub></td>
 </tr>
 </table>

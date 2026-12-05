@@ -159,7 +159,7 @@ export default function MediaCard({
           title; the title page's own Add to My List covers that case. */}
       <div className="hover-reveal absolute left-2 top-2 z-10 flex items-center gap-1.5">
         <WatchlistButton item={item} variant="icon" />
-        <TrackButton item={item} surface="card" />
+        <TrackButton item={item} />
       </div>
 
       {/* Touch caption: on (hover: none) devices the hover title never shows,

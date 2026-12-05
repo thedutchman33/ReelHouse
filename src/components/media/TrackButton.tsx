@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { track as trackAnalytics } from "@vercel/analytics";
 import { BellIcon } from "@/components/library/icons";
 import {
   refreshTrackedSnapshot,
@@ -21,12 +20,9 @@ export type TrackButtonVariant = "hero" | "dock" | "icon" | "pill";
 export default function TrackButton({
   item,
   variant = "icon",
-  surface,
 }: {
   item: MediaSummary;
   variant?: TrackButtonVariant;
-  /** Analytics dimension, e.g. "detail" / "calendar" / "card". */
-  surface?: string;
 }) {
   const tracked = useIsTracked(item.id);
 
@@ -53,11 +49,6 @@ export default function TrackButton({
         : `Stopped following ${item.title}.`,
       { tone: next ? "success" : "default" }
     );
-    trackAnalytics("tracking_toggle", {
-      type: item.type,
-      tracked: next,
-      surface: surface ?? variant,
-    });
   };
 
   const icon = (

@@ -222,7 +222,7 @@ export default function DetailHero({
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <PlayButton media={summary} />
-              <TrackButton item={summary} variant="hero" surface="detail" />
+              <TrackButton item={summary} variant="hero" />
               <WatchlistButton item={summary} variant="hero" />
               <ReviewButton
                 href={moctaleContentUrl(media)}

@@ -1,4 +1,3 @@
-import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Inter, Bebas_Neue } from "next/font/google";
 import "./globals.css";
@@ -34,26 +33,20 @@ const bebasNeue = Bebas_Neue({
 // metadataBase is only the prefix Next resolves URL-shaped metadata against
 // (openGraph/twitter images, alternates.canonical, icons, manifest). It is not
 // used for routing. It used to be hardcoded to the project's old AWS Amplify
-// deployment and survived the move to Vercel, so any RELATIVE metadata URL
-// added later would be advertised under the wrong (possibly dead) origin.
+// deployment, so any RELATIVE metadata URL added later would be advertised under
+// the wrong (possibly dead) origin.
 //
-// Resolve it from the deployment instead of a literal: SITE_URL when set (the
-// custom domain), else Vercel's own production URL, else the dev origin.
-// Absolute metadata URLs (every image in this app today) never touch it.
+// Resolve it from configuration instead of a literal: SITE_URL when set (the
+// custom domain), else the dev origin. Absolute metadata URLs (every image in
+// this app today) never touch it.
 function siteOrigin(): string {
-  const candidates = [
-    process.env.SITE_URL,
-    process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : undefined,
-  ];
-  for (const candidate of candidates) {
-    if (!candidate?.trim()) continue;
+  const site = process.env.SITE_URL?.trim();
+  if (site) {
     try {
-      const url = new URL(candidate.trim());
+      const url = new URL(site);
       if (url.protocol === "https:" || url.protocol === "http:") return url.origin;
     } catch {
-      // Invalid candidate — try the next one.
+      // Invalid value — fall through to the dev origin.
     }
   }
   return "http://localhost:3000";
@@ -119,7 +112,6 @@ export default async function RootLayout({
               watch page) cancel this offset with a matching negative margin. */}
           <main className="flex-1 pt-[var(--rh-nav-h)]">{children}</main>
           <Footer />
-          <Analytics />
         </AuthProvider>
       </body>
     </html>

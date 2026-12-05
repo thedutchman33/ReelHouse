@@ -616,10 +616,7 @@ export default function CalendarView({
                         </Link>
                         {!item.tracked && (
                           <div className="absolute right-2 top-2 z-10">
-                            <TrackButton
-                              item={toShowSummary(item)}
-                              surface="calendar"
-                            />
+                            <TrackButton item={toShowSummary(item)} />
                           </div>
                         )}
                       </div>
