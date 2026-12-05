@@ -19,7 +19,7 @@ a mock catalog with `localStorage`, no setup required. Keep real values in
 
 | Variable | Required for | Notes |
 | --- | --- | --- |
-| `SITE_URL` | **Correct auth redirects behind a proxy/CDN** | Server-only. The site's public origin, e.g. `https://reelhouse.d14f2cs6k7jhfn.amplifyapp.com`. **Required on AWS Amplify, Cloudflare, and any reverse proxy.** On Amplify it takes **two** steps — the console variable **and** an entry in `amplify.yml`'s allow-list. The console variable alone reaches the build but **not** the running server; see §4.1. Leave unset locally. |
+| `SITE_URL` | **Correct auth redirects behind a proxy/CDN** | Server-only. The site's public origin — `https://reelhouse.me` on Cloudflare (§4.2), e.g. `https://reelhouse.d14f2cs6k7jhfn.amplifyapp.com` on Amplify. **Required on AWS Amplify, Cloudflare, and any reverse proxy.** On Amplify it takes **two** steps — the console variable **and** an entry in `amplify.yml`'s allow-list. The console variable alone reaches the build but **not** the running server; see §4.1. Leave unset locally. |
 | `TMDB_API_KEY` | Live metadata | Server-only. Blank → mock catalog. v3 key or v4 token. |
 | `TMDB_API_BASE` | TMDB host override | Optional; set `https://api.tmdb.org/3` if your ISP blocks the default. |
 | `TMDB_IMAGE_BASE` | TMDB image base | Optional; rarely changed. |
@@ -196,6 +196,100 @@ Any path, query, or fragment in the value is discarded — only the origin is ke
 > unreachable under `next start`, hardcodes `https://`, is undocumented, and
 > means "trust the Host header".)
 
+## 4.2 Cloudflare Workers — `reelhouse.me` deploy & rollback
+
+The production site is a single Worker named `reelhouse` that serves the Vite SPA
+from Workers static assets and only executes code for `/api/*` and `/auth/*`.
+
+| Item | Value |
+| --- | --- |
+| Cloudflare account | `760f3dae77a7a0bca78ddbde6526ce0d` (the `reelhouse69@gmail.com` account — not the older one) |
+| Worker | `reelhouse` |
+| Production origin | `https://reelhouse.me` (`www` serves the same Worker) |
+| Fallback origin | `https://reelhouse.reelhouse69.workers.dev` |
+| Config | `wrangler.jsonc` — `SITE_URL`, `ANILIST_RELAY_URL` vars, assets, routes |
+
+### Deploy
+
+```bash
+npm ci
+npm run build:cf      # bundle worker/ → worker-dist/, build web/ → web-dist/
+npx wrangler deploy    # or: npm run deploy:cf
+```
+
+`build:cf` must run first. `wrangler.jsonc` points `main` at
+`worker-dist/index.js` and assets at `./web-dist`, so a bare `wrangler deploy`
+uploads whatever happens to be on disk. There is no OpenNext step here —
+`open-next.config.ts` belongs to the separate Next.js branch and must not be
+reintroduced into this tree.
+
+Worker secrets are set once and survive deploys:
+
+```bash
+wrangler secret bulk .dev.vars
+```
+
+`SITE_URL` must name the origin that actually serves this Worker; `/auth/callback`
+builds its redirect from it, so a stale value sends signed-in users to the wrong
+host. Add the same origin to Supabase → Authentication → URL Configuration (Site
+URL + Redirect URLs), or the callback is rejected before it reaches the Worker.
+
+Post-deploy smoke:
+
+```bash
+curl -s https://reelhouse.me/api/health   # {"ok":true,"runtime":"cloudflare-workers",...}
+curl -o /dev/null -w '%{http_code}\n' https://reelhouse.me/movie/603   # 200 (SPA fallback)
+curl -sI https://reelhouse.me/ | grep -i '^server'                     # Server: cloudflare
+```
+
+### Routing: why `routes`, not `custom_domain`
+
+`wrangler.jsonc` attaches the apex and `www` with `pattern` + `zone_name`. The
+zone still carries the A/CNAME records left by the Vercel deployment
+(`216.198.79.1`, `759a051d8887a55c.vercel-dns-017.com`), and `custom_domain: true`
+refuses hostnames like that:
+
+```
+code: 100117  Hostname 'reelhouse.me' already has externally managed DNS records
+```
+
+A route overrides those records **only while they stay proxied** (orange cloud) in
+Cloudflare DNS. A DNS-only record sends visitors straight to the old origin and
+the Worker never runs — the symptom is `Server: Vercel` on `reelhouse.me` while
+the Workers URL works fine. Once the old records are deleted, `custom_domain: true`
+can replace the routes with no change in behavior.
+
+`workers_dev: true` is deliberate: Wrangler sets `workers_dev` to false on every
+deploy whose config does not mention it, and that silently takes the fallback URL
+down.
+
+### Automatic deploys
+
+`.github/workflows/deploy-worker.yml` runs `npm ci` → `npm run build:cf` →
+`npx wrangler deploy` on every push to `main`. It needs two repository secrets:
+
+- `CLOUDFLARE_API_TOKEN` — Workers Scripts:Edit, Workers Routes:Edit,
+  Account Settings:Read, Zone:Read (scoped to `reelhouse.me`)
+- `CLOUDFLARE_ACCOUNT_ID` — `760f3dae77a7a0bca78ddbde6526ce0d`
+
+### Rollback
+
+Every `wrangler deploy` creates an immutable version (script **and** assets), so a
+rollback is one command and needs no rebuild:
+
+```bash
+wrangler deployments list          # newest first, with version IDs
+wrangler rollback <version-id>     # repoint 100% of traffic at that version
+```
+
+Add `--message "why"` to record the reason. To roll forward instead, `git revert`
+the bad commit and push — the workflow redeploys main — or check out the last good
+commit and run `npm run build:cf && wrangler deploy`.
+
+To retreat to the previous Vercel site entirely, delete the `routes` block from
+`wrangler.jsonc` and deploy: the triggers are removed, the proxied A/CNAME records
+resume sending traffic to Vercel, and `SITE_URL` should go back to that origin.
+
 ## 5. Security headers & CSP
 
 Baseline headers ship from `next.config.mjs` → `headers()` on **every** route:
@@ -271,6 +365,8 @@ if the caching cost is acceptable.
       `/movie/<numeric>` → 200; `/movie/<non-numeric>` → 404; `/api/watchlist`
       → 401 when signed out
 - [ ] Security headers present on an HTML **and** an API response
+- [ ] Cloudflare Worker smoke: `https://reelhouse.me/api/health` reports `ok`,
+      a deep link (`/movie/603`) returns 200, and `Server` is `cloudflare` (§4.2)
 - [ ] CSP Report-Only console clean in a browser, then enforce (§5)
 - [ ] CI green (`.github/workflows/ci.yml`)
 
