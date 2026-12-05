@@ -311,6 +311,25 @@ export async function getGpTempoResults(session: F1Session): Promise<F1ResultsPa
     };
   });
 
+  // GP-Tempo's result positions are the on-track order before post-race
+  // penalties (2024 Abu Dhabi lists Piastri P2 and Sainz P3; the official
+  // classification is Sainz P2, Piastri P10). The cumulative clock carries the
+  // penalty, so order race finishers by laps completed and then final time.
+  if (isRace) {
+    const ordered = [...rows].sort((a, b) => {
+      if (a.lapCount !== b.lapCount) return b.lapCount - a.lapCount;
+      const at = finalTimes.get(results.findIndex((result) => result.Driver === a.acronym));
+      const bt = finalTimes.get(results.findIndex((result) => result.Driver === b.acronym));
+      if (at != null && bt != null && at !== bt) return at - bt;
+      if (at != null) return -1;
+      if (bt != null) return 1;
+      return (a.position ?? 999) - (b.position ?? 999);
+    });
+    ordered.forEach((row, index) => {
+      row.position = index + 1;
+    });
+  }
+
   const sessionBest = rows.reduce<number | null>(
     (value, row) => (row.best != null && (value == null || row.best < value) ? row.best : value),
     null
@@ -322,15 +341,18 @@ export async function getGpTempoResults(session: F1Session): Promise<F1ResultsPa
   // lap times loses the standing-start lap and drifts by minutes.
   const finalGap: Record<number, number> = {};
   if (isRace) {
-    const leaderIndex = results.findIndex((result) => result.Position === 1);
+    const leader = rows.find((row) => row.position === 1);
+    const leaderIndex = leader
+      ? results.findIndex((result) => result.Driver === leader.acronym)
+      : -1;
     const leaderTime = leaderIndex >= 0 ? finalTimes.get(leaderIndex) : undefined;
-    const leaderLaps = leaderIndex >= 0 ? rows[leaderIndex]?.lapCount : undefined;
-    if (leaderTime != null && leaderLaps != null) {
-      rows.forEach((row, index) => {
-        const time = finalTimes.get(index);
+    if (leaderTime != null && leader != null) {
+      rows.forEach((row) => {
+        const index = results.findIndex((result) => result.Driver === row.acronym);
+        const time = index >= 0 ? finalTimes.get(index) : undefined;
         // Lapped cars are labelled "+1 lap" by the table; only same-lap
         // finishers get a time gap.
-        if (time != null && row.lapCount === leaderLaps && time >= leaderTime) {
+        if (time != null && row.lapCount === leader.lapCount && time >= leaderTime) {
           finalGap[row.driverNumber] = time - leaderTime;
         }
       });

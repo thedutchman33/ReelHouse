@@ -85,7 +85,9 @@ export default function ResultsCentre({ schedule, picks, onPicksChange, presetSe
     let alive = true;
     setYearSchedule(null);
     setYearLoading(true);
-    fetch(`/api/f1/schedule?year=${year}`)
+    // Historical seasons use the archive calendar: its deterministic keys
+    // resolve through GP-Tempo even when OpenF1 refuses historical sessions.
+    fetch(`/api/f1/schedule?year=${year}&calendar=archive`)
       .then((r) => r.json())
       .then((d: F1Schedule) => {
         if (alive && d?.rounds) setYearSchedule(d);

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getF1Schedule } from "@/lib/f1";
+import { getF1FallbackSchedule, getF1Schedule } from "@/lib/f1";
 
 // F1 season model for the /f1 page: race weekends, their sessions, the next
 // round and the next session anywhere on the calendar. Accepts ?year= for the
@@ -9,7 +9,13 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const yearParam = Number(searchParams.get("year"));
   const year = Number.isFinite(yearParam) && yearParam > 2000 ? yearParam : undefined;
-  const schedule = await getF1Schedule(year);
+  // The session centre asks for the archive calendar on historical seasons:
+  // its deterministic keys route round to GP-Tempo, which answers even when
+  // OpenF1 refuses historical session lookups from Worker egress.
+  const archive = searchParams.get("calendar") === "archive";
+  const schedule = archive
+    ? await getF1FallbackSchedule(year ?? new Date().getUTCFullYear())
+    : await getF1Schedule(year);
   if (!schedule) {
     return NextResponse.json(
       { error: "f1_schedule_unavailable", rounds: [] },

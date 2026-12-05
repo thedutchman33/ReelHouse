@@ -59,6 +59,7 @@ describe("GP-Tempo results mapping", () => {
     const results = [
       { Position: 1, Driver: "NOR", Colour: "F47600", DriverNumber: "1", HasLaps: true },
       { Position: 2, Driver: "VER", Colour: "4781D7", DriverNumber: "3", HasLaps: true },
+      { Position: 3, Driver: "HAD", Colour: "4781D7", DriverNumber: "6", HasLaps: true },
     ];
     const lap = (lapNumber: number, time: number, lapTime: number | null) => ({
       LapNumber: lapNumber,
@@ -77,6 +78,7 @@ describe("GP-Tempo results mapping", () => {
     const laps: Record<string, unknown> = {
       NOR: [lap(1, 200, null), lap(2, 285, 85)],
       VER: [lap(1, 210, null), lap(2, 299.602, 89.602)],
+      HAD: [lap(1, 205, null), lap(2, 290, 85)],
     };
     vi.stubGlobal(
       "fetch",
@@ -92,7 +94,11 @@ describe("GP-Tempo results mapping", () => {
       session({ session_key: 900001, meeting_key: 21 })
     );
 
-    expect(payload?.results).toHaveLength(2);
+    expect(payload?.results).toHaveLength(3);
+    // HAD's cumulative time beats VER's, so the pre-penalty result order is
+    // corrected to the official running order.
+    expect(payload?.results.map((row) => row.acronym)).toEqual(["NOR", "HAD", "VER"]);
+    expect(payload?.finalGap[6]).toBeCloseTo(5, 3);
     expect(payload?.finalGap[3]).toBeCloseTo(14.602, 3);
     expect(payload?.finalGap[1]).toBe(0);
     expect(payload?.results[0].headshotUrl).toContain("media.formula1.com");

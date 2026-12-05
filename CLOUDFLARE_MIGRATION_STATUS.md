@@ -25,7 +25,7 @@ shapes the Next.js app produced.
 | --- | --- |
 | URL | https://reelhouse-cf-test.ry2287616.workers.dev |
 | Config | `wrangler.test.jsonc` (own name, **no routes/custom domains**) |
-| Version | `288239be-be08-45f0-9ab1-f4a84c285d4c` |
+| Version | `71864bc7-e2ff-4bff-817c-73e6f073f13a` |
 | Worker startup | 10 ms (deploy output) |
 | Upload | ~648 KiB / 168 KiB gzip; 4,834 static asset files |
 | Env | 8 secrets uploaded with `wrangler secret bulk .dev.vars` (never committed) |

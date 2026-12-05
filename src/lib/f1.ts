@@ -263,6 +263,22 @@ export async function getF1SessionByKey(sessionKey: number): Promise<F1Session |
     }
   }
 
+  // OpenF1 refuses historical session lookups from Worker egress while the
+  // current season still answers. Positive historical keys have no year
+  // encoded, so search the recent calendars (edge-cached) for the key.
+  if (sessionKey > 0) {
+    const currentYear = new Date().getUTCFullYear();
+    for (let year = currentYear - 1; year >= currentYear - 4; year--) {
+      const schedule = await getF1Schedule(year);
+      if (!schedule) continue;
+      for (const round of schedule.rounds) {
+        const found = round.sessions.find((session) => session.session_key === sessionKey);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
   // Historical fallback calendars use deterministic keys:
   // -YYYY * 100000 - round * 10 - sessionIndex. The year is recoverable, so
   // the 2023–2025 picker can resolve its sessions even though the bundled
@@ -301,6 +317,11 @@ async function snapshotSchedule(year: number): Promise<F1Schedule | null> {
 }
 
 /** Calendar fallback for OpenF1's live-session lockout. Real times, no synthetic data. */
+/** Keyless f1api.dev calendar with deterministic negative session keys. */
+export async function getF1FallbackSchedule(year: number): Promise<F1Schedule | null> {
+  return getF1ApiSchedule(year);
+}
+
 async function getF1ApiSchedule(year: number): Promise<F1Schedule | null> {
   try {
     const response = await fetch(`${F1API}/${year}`, {
@@ -933,6 +954,26 @@ export async function getF1Results(sessionKey: number): Promise<F1ResultsPayload
     return getF1LiveResults(sessionKey);
   }
 
+  // Historical seasons come from the archive first: OpenF1's large lap
+  // payloads and extra race feeds are rate-limited/flaky from Worker egress,
+  // and GP-Tempo carries the same completed session. Resolve the archive
+  // through the fallback calendar so its location/session names match the
+  // archive exactly; the raw OpenF1 session can use a different city label.
+  if (session.year < new Date().getUTCFullYear()) {
+    const fallback = await getF1ApiSchedule(session.year);
+    const target = Date.parse(session.date_start);
+    const archiveSession = fallback?.rounds
+      .flatMap((round) => round.sessions)
+      .filter((entry) => entry.session_name === session.session_name)
+      .sort(
+        (a, b) =>
+          Math.abs(Date.parse(a.date_start) - target) -
+          Math.abs(Date.parse(b.date_start) - target)
+      )[0];
+    const archived = await getGpTempoResults(archiveSession ?? session);
+    if (archived) return archived;
+  }
+
   const startMs = new Date(session.date_start).getTime();
   const endMs = session.date_end ? new Date(session.date_end).getTime() : startMs + 2 * 3600_000;
   const now = Date.now();
@@ -977,9 +1018,13 @@ export async function getF1Results(sessionKey: number): Promise<F1ResultsPayload
       }[]
     >(`/weather?session_key=${sessionKey}`, isLive ? 30 : 600),
   ]);
-  if (!roster?.length) return null;
-
-
+  // OpenF1 answered the session lookup but its roster/results can still be
+  // rate-limited or absent for older races; GP-Tempo has the same session.
+  if (!roster?.length || !results?.length) {
+    const archived = await getGpTempoResults(session);
+    if (archived) return archived;
+    return null;
+  }
 
   // lap → compound per driver (OpenF1's stint lap_start covers that lap).
   const compoundOf = new Map<string, string>();
