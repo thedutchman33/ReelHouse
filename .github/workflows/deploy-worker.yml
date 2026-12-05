@@ -1,8 +1,6 @@
 name: Deploy Worker
 
-# Ship the SPA Worker to Cloudflare from the Cloudflare migration branch.
-# main is deliberately left out of the trigger list so a push there never
-# deploys; switch the branch below (not this comment) when the work lands.
+# Ship the SPA Worker to Cloudflare on every push to main.
 #
 # Requires two repository secrets:
 #   CLOUDFLARE_API_TOKEN   – token scoped to Workers Scripts:Edit,
@@ -17,7 +15,7 @@ name: Deploy Worker
 
 on:
   push:
-    branches: [feature/cloudflare-workers-free-migration]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
