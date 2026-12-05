@@ -1,6 +1,7 @@
 import "server-only";
 import { getRawCircuitFrame } from "@/lib/circuit";
 import { F1_SCHEDULE_2026_GZ } from "@/data/f1-schedule-2026";
+import { f1DriverHeadshot } from "@/data/f1-driver-headshots";
 import { gunzipJson } from "@/lib/gzip-json";
 import { getF1LiveResults } from "@/lib/f1-live-timing";
 import { getGpTempoLapTelemetry, getGpTempoResults } from "@/lib/f1-gp-tempo";
@@ -251,13 +252,29 @@ function loadSnapshot(): Promise<F1Schedule | null> {
 /** Resolve a session key from the captured calendar (used by archive fallbacks). */
 export async function getF1SessionByKey(sessionKey: number): Promise<F1Session | null> {
   const current = await loadSnapshot();
-  if (!current) return null;
-  for (const round of current.rounds) {
-    const found = round.sessions.find((session) => session.session_key === sessionKey);
-    if (found) return found;
+  if (current) {
+    for (const round of current.rounds) {
+      const found = round.sessions.find((session) => session.session_key === sessionKey);
+      if (found) return found;
+    }
+    for (const test of current.tests ?? []) {
+      const found = test.sessions.find((session) => session.session_key === sessionKey);
+      if (found) return found;
+    }
   }
-  for (const test of current.tests ?? []) {
-    const found = test.sessions.find((session) => session.session_key === sessionKey);
+
+  // Historical fallback calendars use deterministic keys:
+  // -YYYY * 100000 - round * 10 - sessionIndex. The year is recoverable, so
+  // the 2023–2025 picker can resolve its sessions even though the bundled
+  // snapshot only carries the current season.
+  const year = Math.floor(Math.abs(sessionKey) / 100_000);
+  if (sessionKey >= 0 || year < 2023 || year > new Date().getFullYear() + 1) return null;
+  // Rebuild the same deterministic fallback calendar that produced the key:
+  // its keys stay negative even if OpenF1 has since unlocked.
+  const schedule = (await getF1ApiSchedule(year)) ?? (await getF1Schedule(year));
+  if (!schedule) return null;
+  for (const round of schedule.rounds) {
+    const found = round.sessions.find((session) => session.session_key === sessionKey);
     if (found) return found;
   }
   return null;
@@ -1067,7 +1084,7 @@ export async function getF1Results(sessionKey: number): Promise<F1ResultsPayload
       acronym: d.name_acronym,
       teamName: d.team_name,
       teamColour: d.team_colour,
-      headshotUrl: d.headshot_url,
+      headshotUrl: d.headshot_url ?? f1DriverHeadshot(session.year, d.name_acronym),
       position: pos?.position ?? null,
       dnf: pos?.dnf ?? false,
       dns: pos?.dns ?? false,

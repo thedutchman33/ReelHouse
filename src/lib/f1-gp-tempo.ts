@@ -1,5 +1,6 @@
 import "server-only";
 
+import { f1DriverHeadshot } from "@/data/f1-driver-headshots";
 import type {
   F1LapPick,
   F1LapRow,
@@ -277,10 +278,14 @@ export async function getGpTempoResults(session: F1Session): Promise<F1ResultsPa
   );
 
   const isRace = session.session_type === "Race" || session.session_name === "Race";
+  /** The archive's cumulative session clock at each driver's final lap. */
+  const finalTimes = new Map<number, number>();
   const rows: F1ResultRow2[] = results.map((result, index) => {
     const laps = (lapLists[index] ?? [])
       .filter((lap) => lap.LapNumber != null)
       .sort((a, b) => a.LapNumber - b.LapNumber);
+    const finalTime = laps[laps.length - 1]?.Time;
+    if (finalTime != null) finalTimes.set(index, finalTime);
     const mapped = laps.map(toLapRow);
     const timed = mapped.filter((lap) => lap.time != null && !lap.deleted);
     const best = timed.reduce<number | null>(
@@ -294,7 +299,7 @@ export async function getGpTempoResults(session: F1Session): Promise<F1ResultsPa
       acronym: result.Driver,
       teamName: last?.Team ?? "",
       teamColour: result.Colour ?? "",
-      headshotUrl: null,
+      headshotUrl: f1DriverHeadshot(resolved.year, result.Driver),
       position: result.Position,
       dnf: false,
       dns: false,
@@ -312,19 +317,23 @@ export async function getGpTempoResults(session: F1Session): Promise<F1ResultsPa
   );
   const maxLap = rows.reduce((max, row) => Math.max(max, row.lapCount), 0);
 
-  // Practice/qualifying gaps are the real best-lap difference; race gaps come
-  // from each driver's summed lap times (the archive has no interval stream).
+  // Practice/qualifying gaps are the real best-lap difference. Race gaps are
+  // the official cumulative session clock at each driver's final lap — summing
+  // lap times loses the standing-start lap and drifts by minutes.
   const finalGap: Record<number, number> = {};
   if (isRace) {
-    const totals = rows
-      .filter((row) => row.laps.some((lap) => lap.time != null))
-      .map((row) => ({
-        driver: row.driverNumber,
-        total: row.laps.reduce((sum, lap) => sum + (lap.time ?? 0), 0),
-      }));
-    const leader = totals.reduce((min, entry) => (entry.total < min ? entry.total : min), Infinity);
-    if (Number.isFinite(leader)) {
-      for (const entry of totals) finalGap[entry.driver] = entry.total - leader;
+    const leaderIndex = results.findIndex((result) => result.Position === 1);
+    const leaderTime = leaderIndex >= 0 ? finalTimes.get(leaderIndex) : undefined;
+    const leaderLaps = leaderIndex >= 0 ? rows[leaderIndex]?.lapCount : undefined;
+    if (leaderTime != null && leaderLaps != null) {
+      rows.forEach((row, index) => {
+        const time = finalTimes.get(index);
+        // Lapped cars are labelled "+1 lap" by the table; only same-lap
+        // finishers get a time gap.
+        if (time != null && row.lapCount === leaderLaps && time >= leaderTime) {
+          finalGap[row.driverNumber] = time - leaderTime;
+        }
+      });
     }
   } else if (sessionBest != null) {
     for (const row of rows) {

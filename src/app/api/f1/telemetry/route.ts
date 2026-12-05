@@ -11,7 +11,9 @@ import { getF1LapTelemetry, getF1Telemetry, type F1LapPick } from "@/lib/f1";
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const sessionKey = Number(searchParams.get("session"));
-  if (!Number.isFinite(sessionKey) || sessionKey <= 0) {
+  // Historical fallback calendars use deterministic negative keys
+  // (-YYYY * 100000 - round * 10 - sessionIndex); only zero is invalid.
+  if (!Number.isInteger(sessionKey) || sessionKey === 0) {
     return NextResponse.json({ error: "bad_session" }, { status: 400 });
   }
 

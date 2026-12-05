@@ -1,5 +1,6 @@
 import "server-only";
 
+import { f1DriverHeadshot } from "@/data/f1-driver-headshots";
 import type {
   F1LapRow,
   F1ResultRow2,
@@ -311,7 +312,9 @@ export function mapLiveTiming(
       acronym: driver.Tla ?? String(number),
       teamName: driver.TeamName ?? "",
       teamColour: driver.TeamColour ?? "",
-      headshotUrl: driver.HeadshotUrl ?? null,
+      headshotUrl:
+        driver.HeadshotUrl ??
+        f1DriverHeadshot(session.year, driver.Tla ?? String(number)),
       position: Number(line.Position) || null,
       dnf: Boolean(line.Retired),
       dns: false,
