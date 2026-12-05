@@ -50,7 +50,7 @@ function lapKeyOf(p: { driverNumber: number; lap: number; sessionKey?: number })
 
 function useTelemetryPayload(
   picks: F1LapPick[]
-): { payload: F1LapTelemetryPayload | null; loading: boolean } {
+): { payload: F1LapTelemetryPayload | null; loading: boolean; failed: boolean } {
   const key = useMemo(
     () =>
       picks
@@ -60,6 +60,7 @@ function useTelemetryPayload(
   );
   const [payload, setPayload] = useState<F1LapTelemetryPayload | null>(null);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const loadedKey = useRef("");
 
   useEffect(() => {
@@ -67,11 +68,13 @@ function useTelemetryPayload(
       loadedKey.current = "";
       setPayload(null);
       setLoading(false);
+      setFailed(false);
       return;
     }
     if (loadedKey.current === key) return; // already fetched this exact set
     const ctl = new AbortController();
     setLoading(true);
+    setFailed(false);
     const session = picks[0]?.sessionKey ?? 0;
     fetch(`/api/f1/telemetry?session=${session}&picks=${encodeURIComponent(key)}`, {
       signal: ctl.signal,
@@ -83,17 +86,19 @@ function useTelemetryPayload(
       .then((data) => {
         loadedKey.current = key;
         setPayload(data);
+        setFailed(false);
         setLoading(false);
       })
       .catch(() => {
         if (ctl.signal.aborted) return;
         setPayload(null);
+        setFailed(true);
         setLoading(false);
       });
     return () => ctl.abort();
   }, [key, picks]);
 
-  return { payload, loading };
+  return { payload, loading, failed };
 }
 
 // ---------------------------------------------------------------------------
@@ -946,7 +951,7 @@ function TelemetryInner({
   picks: F1LapPick[];
   onPicksChange: (picks: F1LapPick[]) => void;
 }) {
-  const { payload, loading } = useTelemetryPayload(picks);
+  const { payload, loading, failed } = useTelemetryPayload(picks);
   const mobile = useIsMobile();
   const { viewMode } = useF1Tabs();
   // Their shared markerDistance state (chart crosshair ↔ map dot).
@@ -979,6 +984,26 @@ function TelemetryInner({
     },
     [onPicksChange, picks],
   );
+
+  if (picks.length > 0 && failed && !loading) {
+    return (
+      <div className="flex h-[360px] flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-[#f0b429]/25 bg-[#f0b429]/[0.04] p-10 text-center">
+        <p className="text-sm font-semibold text-white/70">Live car telemetry is unavailable</p>
+        <p className="max-w-md text-xs leading-relaxed text-white/45">
+          F1 withholds its CarData and Position feeds while a session is running,
+          and the free archive is published about 20 minutes after the session
+          ends. Timing, classification and analytics above are live.
+        </p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-1 rounded-md border border-white/15 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-white/70 transition hover:border-[#e10600] hover:text-white"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   if (picks.length === 0) {
     return (

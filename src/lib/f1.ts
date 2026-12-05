@@ -2,6 +2,8 @@ import "server-only";
 import { getRawCircuitFrame } from "@/lib/circuit";
 import { F1_SCHEDULE_2026_GZ } from "@/data/f1-schedule-2026";
 import { gunzipJson } from "@/lib/gzip-json";
+import { getF1LiveResults } from "@/lib/f1-live-timing";
+import { getGpTempoLapTelemetry, getGpTempoResults } from "@/lib/f1-gp-tempo";
 
 // ---------------------------------------------------------------------------
 // Formula 1 data (OpenF1 — free, keyless, the community's live-timing API).
@@ -244,6 +246,21 @@ let snapshotRequest: Promise<F1Schedule | null> | null = null;
 function loadSnapshot(): Promise<F1Schedule | null> {
   snapshotRequest ??= gunzipJson<F1Schedule>(F1_SCHEDULE_2026_GZ).catch(() => null);
   return snapshotRequest;
+}
+
+/** Resolve a session key from the captured calendar (used by archive fallbacks). */
+export async function getF1SessionByKey(sessionKey: number): Promise<F1Session | null> {
+  const current = await loadSnapshot();
+  if (!current) return null;
+  for (const round of current.rounds) {
+    const found = round.sessions.find((session) => session.session_key === sessionKey);
+    if (found) return found;
+  }
+  for (const test of current.tests ?? []) {
+    const found = test.sessions.find((session) => session.session_key === sessionKey);
+    if (found) return found;
+  }
+  return null;
 }
 
 async function snapshotSchedule(year: number): Promise<F1Schedule | null> {
@@ -886,7 +903,18 @@ async function buildRaceExtras(
 export async function getF1Results(sessionKey: number): Promise<F1ResultsPayload | null> {
   const sessions = await of1<F1Session[]>(`/sessions?session_key=${sessionKey}`, 60);
   const session = sessions?.[0];
-  if (!session) return null;
+  // OpenF1 401s every keyless request while a session is live. Completed
+  // sessions are published by GP-Tempo's free archive (~20 min after the end)
+  // with every lap, sector, tyre and speed trap; the official timing tower
+  // covers the currently running session. Neither path is synthesized.
+  if (!session) {
+    const known = await getF1SessionByKey(sessionKey);
+    if (known) {
+      const archived = await getGpTempoResults(known);
+      if (archived) return archived;
+    }
+    return getF1LiveResults(sessionKey);
+  }
 
   const startMs = new Date(session.date_start).getTime();
   const endMs = session.date_end ? new Date(session.date_end).getTime() : startMs + 2 * 3600_000;
@@ -1178,15 +1206,22 @@ export async function getF1LapTelemetry(
   sessionKey: number,
   picks: F1LapPick[]
 ): Promise<F1LapTelemetryPayload | null> {
+  /** GP-Tempo's free archive, used when OpenF1 is locked or its car-data pull
+   *  times out. Published ~20 minutes after a session ends. */
+  const archive = async (): Promise<F1LapTelemetryPayload | null> => {
+    const known = await getF1SessionByKey(sessionKey);
+    return known ? getGpTempoLapTelemetry(known, picks) : null;
+  };
+
   const sessions = await of1<F1Session[]>(`/sessions?session_key=${sessionKey}`, 60);
   const session = sessions?.[0];
-  if (!session) return null;
+  if (!session) return archive();
 
   const [roster, laps] = await Promise.all([
     of1<F1Driver[]>(`/drivers?session_key=${sessionKey}`, 600),
     of1<Record<string, unknown>[]>(`/laps?session_key=${sessionKey}`, 600),
   ]);
-  if (!roster?.length) return null;
+  if (!roster?.length) return archive();
 
   const drivers = new Map(roster.map((d) => [d.driver_number, d]));
   const lapIndex = new Map<string, Record<string, unknown>>();
@@ -1465,6 +1500,10 @@ export async function getF1LapTelemetry(
 
     path = { x: pxs, y: pys, dist: pds, corners };
   }
+
+  // A live car-data window can time out at the provider while the archive
+  // already has the same laps; serve those real traces instead of failing.
+  if (!out.some((lap) => lap.samples.length > 0)) return archive();
 
   return {
     nowUtc: new Date(Date.now()).toISOString(),

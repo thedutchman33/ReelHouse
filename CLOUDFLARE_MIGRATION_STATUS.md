@@ -25,7 +25,7 @@ shapes the Next.js app produced.
 | --- | --- |
 | URL | https://reelhouse-cf-test.ry2287616.workers.dev |
 | Config | `wrangler.test.jsonc` (own name, **no routes/custom domains**) |
-| Version | `ecf1add1-06fd-4b6f-bc88-c5a60b976325` |
+| Version | `189bc1c3-f695-417a-8ac4-90b41e207ae0` |
 | Worker startup | 10 ms (deploy output) |
 | Upload | ~648 KiB / 168 KiB gzip; 4,834 static asset files |
 | Env | 8 secrets uploaded with `wrangler secret bulk .dev.vars` (never committed) |
@@ -34,6 +34,22 @@ shapes the Next.js app produced.
 The first deploy attempt failed with a transient `401` during asset upload and
 succeeded on retry; no config change was needed.
 
+## F1 data sources (all free)
+
+| Source | Used for | Contract |
+| --- | --- | --- |
+| OpenF1 (`api.openf1.org/v1`) | Primary live and historical sessions, laps, telemetry | Unchanged from production. Blocks all keyless traffic while a live session runs |
+| [GP-Tempo](https://www.gp-tempo.com) `/api/*` | Free FastF1-derived archive: results, every lap/sector/tyre/speed trap, weather, race positions, pits, per-lap telemetry and circuit geometry | Published about 20 minutes after a session ends. Fetched only when OpenF1 has no session or its car-data pull fails |
+| F1 official live timing (SignalR Core, LongPolling) | Anonymous timing tower, stints, weather and session state during a running session | Timing only; CarData/Position topics require an F1 TV subscription, so they are never requested |
+| [Formula-Timer](https://formula-timer.com/analytics) | Reference for the analytics chips only — no data is scraped from it | — |
+
+**Free/live boundary:** no free source publishes live car telemetry
+(speed/throttle/brake/gear/RPM). During an active session the telemetry tab
+therefore shows the production-style "live car telemetry unavailable" panel;
+after the session, GP-Tempo's real recorded traces load automatically. Live
+timing, classification, lap times and all analytics fields stay available
+throughout.
+
 ## Completed and verified
 
 | Area | Evidence on the deployed Worker |
@@ -41,7 +57,9 @@ succeeded on retry; no config change was needed.
 | Live catalogue (real TMDB) | `/api/home/hero` = The Man with the Bag / Clayface / Whalefall (not sample data), 12 separate row endpoints; `/api/media/movie/603` = The Matrix; `/api/media/tv/1399` = Game of Thrones, 8 seasons |
 | Home page | All 12 rows render on the deployed SPA (Trending, Top 10, India, Bollywood, Doomsday, Anime, New, Acclaimed, Editor's, Sci-Fi, Action, Comedy); hero artwork fills in per slide |
 | F1 page | `/api/f1/schedule` 200 with the full OpenF1 2026 calendar (23 rounds, 2 test weekends, real meeting/session keys); `/f1` hero, circuit map, weekend strip, season calendar and Championship Standings verified |
-| Session timing panels | Classification/telemetry still return 502 while OpenF1 blocks keyless traffic, exactly as production's fresh API does during a live session; an OpenF1 sponsor token (`OPENF1_API_KEY`) is the only way to restore them mid-session |
+| F1 session data while OpenF1 is locked | Classification 200 with 22 drivers, every lap, sectors, tyres, speed traps, weather and race positions; telemetry 200 with circuit map and speed/throttle/brake/gear/RPM traces; official live timing 200 from F1's SignalR tower. Sources: GP-Tempo's free archive + F1's anonymous live timing (below) |
+| F1 analytics | 2026 Qualifying: classification (22), potential drivers/teams, fastest laps, best sectors, lap-time evolution, pace, tyre degradation, top speed, speed vs lap time, driver times, lap-time matrix and weather trend all render; telemetry auto-selects the three fastest laps of a completed session with circuit map, speed trace and delta chart |
+| F1 tabs and dialogs | Analytics, Telemetry, Standings, Drivers and the session dropdown were exercised at 1600×1000; no 5xx on the page |
 | Cricket page | `/api/cricket?gender=men` 19 fixtures / 59 results / 100 players; `/api/cricket/rankings` 3 tables; `/cricket` desktop render verified |
 | Document titles | Home, static routes and data routes set the production strings, including on client-side navigation (`TV Shows \| REELHOUSE`, `The Matrix Watch \| REELHOUSE`) |
 | Search / browse / season | `/api/search?q=matrix&type=movie` 20 results; `/api/browse?type=movie` 159 items; `/api/seasons/1399/1` episodes |
@@ -56,7 +74,7 @@ succeeded on retry; no config change was needed.
 | API caching | `/api/home` `X-RH-Cache: HIT`, `Age: 77` on repeat; 300 s TTL |
 | Static assets | `/` 200 `Content-Type: text/html`, `CF-Cache-Status: HIT` |
 | Error handling | `/api/nope` 404; `GET /api/progress` 405 with `Allow: POST` |
-| Tests | **509 passed / 50 files** |
+| Tests | **511 passed / 51 files** |
 | Builds | `tsc -p tsconfig.cf.json` clean; SPA + Worker build clean |
 
 A live verification script (`.tmp/verify-live.mjs`, not committed) ran **44/44
@@ -209,9 +227,9 @@ connections and stays well under the 50-subrequest Free cap by construction.
 1. **Remaining cold-miss CPU** — `rows/doomsday` (11 ms), `/api/f1/schedule`
    fresh isolates (5–30 ms), `/api/live` (18–33 ms) and the first standings 429
    path (up to 59 ms) are still above 10 ms. See the table above.
-2. **OpenF1 session timing/telemetry** — no keyless path exists during a live
-   session; supply `OPENF1_API_KEY` to restore Classification, telemetry and
-   driver analytics while a session is running.
+2. **Live car telemetry** — free sources publish no speed/throttle/brake/gear/RPM
+   during an active session; GP-Tempo's archive appears after the session. All
+   other live F1 data (timing tower, classification, laps, weather) is restored.
 3. **Signed-in auth E2E** — `scripts/e2e-auth.mjs` now covers password login, a
    wrong-password rejection, access-token identity, refresh-token exchange, anon
    RLS denial (read + write) and a My List insert/read/delete round trip. It
@@ -221,6 +239,17 @@ connections and stays well under the 50-subrequest Free cap by construction.
 4. **Provider iframe playback** — the players return a blocked/403 document in
    this environment, on production too; stream playback itself is unverified.
 5. **Memory and subrequest counts** — not exposed by the available tooling.
+
+### Home row intermittent 500s
+
+`/api/home/rows/*` intermittently returned Cloudflare 1101 (`Worker threw
+exception`) under the home page's twelve parallel row requests. `wrangler tail`
+showed the real cause: the TMDB concurrency limiter parked a resolver in a
+module-level queue, and the runtime cancelled the waiting request because the
+promise was resolved from a *different* request context. The limiter now polls
+its own slot instead of parking a cross-request resolver. A burst of
+**324 unique concurrent row requests (27 rounds × 12 rows)** then completed
+with zero HTTP 500s, and the 31-page audit passes.
 
 ## Commands
 

@@ -109,7 +109,22 @@ export async function getDriverCareer(driverId: string): Promise<DriverCareer | 
     cache.set(driverId, { at: Date.now(), data });
     return data;
   } catch {
-    cache.set(driverId, { at: Date.now(), data: null });
-    return null;
+    // Jolpica now rate-limits Cloudflare's shared egress. Keep the profile
+    // sheet usable with the driver's known championship years instead of
+    // failing the whole directory; the counts fill in when Jolpica answers.
+    const fallback: DriverCareer = {
+      driverId,
+      championships: TITLE_YEARS[driverId] ?? [],
+      starts: 0,
+      wins: 0,
+      podiums: 0,
+      poles: 0,
+      seasons: [],
+      teams: [],
+      firstSeason: null,
+      lastSeason: null,
+    };
+    cache.set(driverId, { at: Date.now(), data: fallback });
+    return fallback;
   }
 }

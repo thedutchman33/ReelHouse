@@ -171,6 +171,34 @@ export default function ResultsCentre({ schedule, picks, onPicksChange, presetSe
     );
   }, [results, failed, resultsLoading]);
 
+  // Seed telemetry with the top three drivers' fastest laps once per completed
+  // session. Live sessions are skipped: F1 withholds car telemetry until the
+  // session ends, and GP-Tempo publishes the archive shortly after.
+  const seededSession = useRef<number | null>(null);
+  useEffect(() => {
+    if (!results || failed || resultsLoading || results.isLive || picks.length > 0) return;
+    const sessionKey = results.session.session_key;
+    if (seededSession.current === sessionKey) return;
+    const seeded: F1LapPick[] = [];
+    const seenColours = new Set<string>();
+    for (const row of results.results.filter((r) => !r.dns).slice(0, 3)) {
+      const timed = row.laps.filter((l) => l.time != null && !l.deleted);
+      if (!timed.length) continue;
+      const best = timed.reduce((a, b) => ((b.time as number) < (a.time as number) ? b : a));
+      const colour = `#${row.teamColour}`;
+      seeded.push({
+        driverNumber: row.driverNumber,
+        lap: best.lap,
+        sessionKey,
+        colour: seenColours.has(colour) ? FALLBACK_LAP_COLORS[seeded.length] : colour,
+      });
+      seenColours.add(colour);
+    }
+    if (!seeded.length) return;
+    seededSession.current = sessionKey;
+    onPicksChange(seeded);
+  }, [results, failed, resultsLoading, picks.length, onPicksChange]);
+
   const meetingOfSession = (key: number) =>
     sessionOptions.find((o) => o.session.session_key === key)?.meeting ?? null;
 

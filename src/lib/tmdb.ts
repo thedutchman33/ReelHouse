@@ -175,41 +175,40 @@ const TMDB_GENRES: Record<number, string> = {
 const TMDB_TIMEOUT_MS = 5000;
 
 /**
- * How many TMDB requests may be in flight at once.
+ * How many TMDB requests may be in flight at once per isolate.
  *
  * Cloudflare Workers (Free included) allow only six simultaneous outgoing
- * connections per invocation. A page like /api/home fans out more than that
- * (the home rows alone are 13 calls), so the extras sit queued in the runtime —
- * and because the 5s AbortSignal below starts when `tmdb()` is called, a queued
- * call could time out before it ever ran. That made /api/home silently fall
- * back to the sample catalogue on the edge while single-fetch routes worked.
- *
- * Four leaves two connections for the non-TMDB calls in the same request
- * (AniList, watch providers). Node/Vercel keeps its previous unbounded
- * behaviour.
+ * connections per invocation. A page like /browse fans out more than that, so
+ * the extras queue inside this limiter — and because the 5s AbortSignal below
+ * starts only after a slot is acquired, a queued call cannot time out before
+ * it runs. Four leaves two connections for the non-TMDB calls in the same
+ * request (AniList, watch providers). Node/Vercel keeps its previous
+ * unbounded behaviour.
  */
 const IS_WORKERS_RUNTIME =
   typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined";
 const TMDB_MAX_CONCURRENCY = IS_WORKERS_RUNTIME ? 4 : Number.POSITIVE_INFINITY;
 
 let tmdbActive = 0;
-const tmdbWaiters: Array<() => void> = [];
 
 /**
  * Run one TMDB request once a concurrency slot is free. The caller's timeout
  * clock must start inside `run`, not while waiting here.
+ *
+ * Waiters poll instead of parking a resolver in a module-level queue: an
+ * isolate serves many requests, and resolving a promise that another request
+ * parked made the Workers runtime cancel the waiting request as a cross-request
+ * continuation (visible as a hung request and an intermittent 500).
  */
 async function withTmdbSlot<T>(run: () => Promise<T>): Promise<T> {
-  if (tmdbActive >= TMDB_MAX_CONCURRENCY) {
-    await new Promise<void>((resolve) => tmdbWaiters.push(resolve));
+  while (tmdbActive >= TMDB_MAX_CONCURRENCY) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 4));
   }
   tmdbActive += 1;
   try {
     return await run();
   } finally {
     tmdbActive -= 1;
-    // Hand the slot to the oldest waiter; it re-checks the cap itself.
-    tmdbWaiters.shift()?.();
   }
 }
 
