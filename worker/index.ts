@@ -20,6 +20,8 @@ import {
   releaseWeek,
   watchPlan,
 } from "./api/sections";
+import { livePlan, ottCatalog, ottIndex } from "./api/ott";
+import { h2h, player, roster, teamH2H } from "./api/cricket-stats";
 
 import { cachedJson, json } from "./lib/cache";
 import { drainSetCookies, runWithRequest } from "./shims/next-headers";
@@ -155,6 +157,19 @@ async function handleApi(
   if (pathname === "/api/release-week") return releaseWeek(request, ctx);
   if (pathname === "/api/release-calendar") return releaseCalendar(request, ctx);
   if (pathname === "/api/watch-plan") return watchPlan(request, ctx);
+  if (pathname === "/api/ott") return ottIndex(request, ctx);
+  if (pathname === "/api/live-plan") return livePlan(request, ctx);
+
+  // Cricket statistics read split static assets rather than the 19 MB index.
+  if (pathname === "/api/cricket/stats/roster") return roster(request, ctx, env);
+  if (pathname === "/api/cricket/stats/player") return player(request, ctx, env);
+  if (pathname === "/api/cricket/stats/h2h") return h2h(request, ctx, env);
+  if (pathname === "/api/cricket/stats/team-h2h") return teamH2H(request, ctx, env);
+
+  const ottMatch = /^\/api\/ott\/([^/]+)$/.exec(pathname);
+  if (ottMatch) {
+    return ottCatalog(request, ctx, { id: decodeURIComponent(ottMatch[1]) });
+  }
 
   const mediaMatch = /^\/api\/media\/([^/]+)\/([^/]+)$/.exec(pathname);
   if (mediaMatch) {
@@ -167,9 +182,16 @@ async function handleApi(
   // The registry pulls in all 34 ported route modules. Loading it lazily keeps
   // Worker startup to the catalog endpoints only, so global-scope parsing cost
   // is paid by the first request that actually needs a ported route.
-  const { resolveRoute } = await import("./api/registry");
+  const { resolveRoute, methodsFor } = await import("./api/registry");
   const resolved = resolveRoute(request.method, pathname);
   if (!resolved) {
+    const allowed = methodsFor(pathname);
+    if (allowed.length > 0) {
+      return new Response(JSON.stringify({ error: "method_not_allowed" }), {
+        status: 405,
+        headers: { "Content-Type": "application/json", Allow: allowed.join(", ") },
+      });
+    }
     return json({ error: "not_found", path: pathname }, { status: 404 });
   }
 
@@ -183,6 +205,42 @@ async function handleApi(
   return cachedJson(request, ctx, policy, async () => response);
 }
 
+/**
+ * Copy a response body into memory before it leaves the handler.
+ *
+ * Workers forbid one request from consuming a stream created by another. Two
+ * ported route modules build a module-level `NextResponse` and reuse it for
+ * every unauthenticated call — a perfectly normal Next.js pattern, but its body
+ * stream belongs to whichever request first read it. Buffering removes the
+ * whole class of problem (and lets us add headers safely).
+ */
+async function materialize(response: Response): Promise<Response> {
+  if (!response.body) return response;
+  const body = await response.arrayBuffer();
+  const headers = new Headers(response.headers);
+  headers.delete("Content-Length");
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+async function withCookies(response: Response): Promise<Response> {
+  const buffered = await materialize(response);
+  const setCookies = drainSetCookies();
+  if (setCookies.length === 0) return secure(buffered);
+  const headers = new Headers(buffered.headers);
+  for (const cookie of setCookies) headers.append("Set-Cookie", cookie);
+  return secure(
+    new Response(buffered.body, {
+      status: buffered.status,
+      statusText: buffered.statusText,
+      headers,
+    })
+  );
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     exposeEnv(env);
@@ -190,20 +248,13 @@ export default {
 
     if (url.pathname.startsWith("/api/")) {
       const response = await runWithRequest(request, () => handleApi(request, env, ctx, url));
-      const setCookies = drainSetCookies();
-      if (setCookies.length === 0) return secure(response);
-      const headers = new Headers(response.headers);
-      for (const cookie of setCookies) headers.append("Set-Cookie", cookie);
-      return secure(new Response(response.body, { status: response.status, headers }));
+      return withCookies(response);
     }
 
     if (url.pathname.startsWith("/auth/")) {
       const { handleAuth } = await import("./api/auth");
       const response = await runWithRequest(request, () => handleAuth(request, env));
-      const setCookies = drainSetCookies();
-      const headers = new Headers(response.headers);
-      for (const cookie of setCookies) headers.append("Set-Cookie", cookie);
-      return secure(new Response(response.body, { status: response.status, headers }));
+      return withCookies(response);
     }
 
     // Static assets, including the SPA fallback for client routes.

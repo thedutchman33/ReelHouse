@@ -18,7 +18,11 @@
   // which is what the existing src/lib data modules read. It also provides
   // Buffer/AsyncLocalStorage stubs. It does NOT make child_process or a real
   // filesystem work — those paths were removed (see worker/README.md).
-  "compatibility_flags": ["nodejs_compat"],
+  // `nodejs_compat_populate_process_env` fills `process.env` from vars/secrets
+  // BEFORE module evaluation. The app's data modules read configuration once at
+  // module scope (`const TMDB_KEY = process.env.TMDB_API_KEY`), so without this
+  // flag they would see an empty environment and fall back to sample data.
+  "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
   "assets": {
     "directory": "./web-dist",
     "binding": "ASSETS",

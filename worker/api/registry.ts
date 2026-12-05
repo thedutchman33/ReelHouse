@@ -50,6 +50,7 @@ import * as history from "../../src/app/api/history/route";
 import * as progress from "../../src/app/api/progress/route";
 import * as feed from "../../src/app/api/feed/route";
 import * as live from "../../src/app/api/live/route";
+import * as moctaleSnapshot from "../../src/app/api/moctale/snapshot/route";
 import * as calendarTracked from "../../src/app/api/calendar/tracked/route";
 import * as revibeReleases from "../../src/app/api/revibe/releases/route";
 import * as search from "../../src/app/api/search/route";
@@ -93,6 +94,7 @@ const MODULES: Array<[string, unknown]> = [
   ["/api/progress", progress],
   ["/api/feed", feed],
   ["/api/live", live],
+  ["/api/moctale/snapshot", moctaleSnapshot],
   ["/api/calendar/tracked", calendarTracked],
   ["/api/revibe/releases", revibeReleases],
   ["/api/search", search],
@@ -165,4 +167,27 @@ export function resolveRoute(method: string, pathname: string): ResolvedRoute | 
 /** Every path pattern the Worker answers (used by the 404 fallback + docs). */
 export function knownApiPaths(): string[] {
   return [...new Set(ROUTES.map((route) => `${route.method} ${route.pattern}`))].sort();
+}
+
+/**
+ * Methods this path supports, ignoring the requested one. Used to answer 405
+ * (with an Allow header) where Next.js would, instead of a misleading 404.
+ */
+export function methodsFor(pathname: string): string[] {
+  const segments = pathname.replace(/\/+$/, "").split("/").filter(Boolean);
+  const methods = new Set<string>();
+  for (const route of ROUTES) {
+    const parts = route.pattern.split("/").filter(Boolean);
+    if (parts.length !== segments.length) continue;
+    let ok = true;
+    for (let i = 0; i < parts.length; i += 1) {
+      const part = parts[i];
+      if (!part.startsWith(":") && part !== segments[i]) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) methods.add(route.method);
+  }
+  return [...methods];
 }

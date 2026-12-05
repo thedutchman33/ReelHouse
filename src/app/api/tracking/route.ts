@@ -9,7 +9,9 @@ import type { MediaSummary } from "@/types";
 // to stay on its localStorage path.
 export const dynamic = "force-dynamic";
 
-const UNAUTH = NextResponse.json({ error: "Not signed in" }, { status: 401 });
+// Per-call response: see the note in api/watchlist/route.ts — a shared
+// Response cannot be returned from more than one request on Workers.
+const UNAUTH = () => NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
 function validNotify(value: unknown): TrackingNotify {
   return value === "premieres" || value === "off" ? value : "all";
@@ -17,7 +19,7 @@ function validNotify(value: unknown): TrackingNotify {
 
 export async function GET() {
   const ctx = await getSessionContext();
-  if (!ctx) return UNAUTH;
+  if (!ctx) return UNAUTH();
 
   const { data, error } = await ctx.supabase
     .from("tracked")
@@ -46,7 +48,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const ctx = await getSessionContext();
-  if (!ctx) return UNAUTH;
+  if (!ctx) return UNAUTH();
 
   let body: {
     action?: "track" | "untrack";
@@ -97,7 +99,7 @@ export async function POST(request: Request) {
 
 export async function DELETE() {
   const ctx = await getSessionContext();
-  if (!ctx) return UNAUTH;
+  if (!ctx) return UNAUTH();
 
   const { error } = await ctx.supabase
     .from("tracked")

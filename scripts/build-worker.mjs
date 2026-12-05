@@ -45,6 +45,11 @@ const options = {
   alias: {
     "server-only": path.join(root, "worker/shims/server-only.ts"),
     "next/cache": path.join(root, "worker/shims/next-cache.ts"),
+    // Without these two aliases the handlers import the real Next.js server
+    // runtime: NextResponse happens to still work, but `cookies()` resolves to
+    // Next's async-store stub and throws "called outside a request scope".
+    "next/server": path.join(root, "worker/shims/next-server.ts"),
+    "next/headers": path.join(root, "worker/shims/next-headers.ts"),
   },
   // esbuild aliases are exact specifiers, so the app's `@/…` root needs a
   // resolver. This maps `@/lib/tmdb` to `<root>/src/lib/tmdb` with normal
@@ -53,7 +58,18 @@ const options = {
     {
       name: "app-root-alias",
       setup(build) {
+        // The Moctale server modules import their transport relatively, so the
+        // swap has to match that specifier too, not just the aliased form.
+        build.onResolve({ filter: /(^@\/lib\/moctale-transport$|\/moctale-transport$)/ }, () => ({
+          path: path.join(root, "worker/lib/moctale-transport.ts"),
+        }));
+
         build.onResolve({ filter: /^@\// }, async (args) => {
+          // The Moctale transport is the one module that must differ by runtime:
+          // Node keeps its curl fallback, Workers uses fetch only.
+          if (args.path === "@/lib/moctale-transport") {
+            return { path: path.join(root, "worker/lib/moctale-transport.ts") };
+          }
           const target = path.join(root, "src", args.path.slice(2));
           return build.resolve(target, {
             kind: args.kind,

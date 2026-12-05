@@ -18,6 +18,7 @@ import {
   isLiveMetadata,
 } from "@/lib/tmdb";
 import { parseTrailerKind, parseTrailerPage } from "@/lib/trailers";
+import { getMoctaleTrailerFeed } from "@/lib/moctale-trailers-server";
 import type { MediaType } from "@/types";
 import { cachedJson, json } from "../lib/cache";
 
@@ -65,12 +66,30 @@ export async function trailers(
   const kind = parseTrailerKind(url.searchParams.get("type") ?? undefined);
   const page = parseTrailerPage(url.searchParams.get("page") ?? undefined);
   return cachedJson(request, ctx, { ttl: 1800, stale: 86400 }, async () => {
-    const feed = await getTrailerFeed(kind, page);
+    // Same order as the page used on Vercel: Moctale's community-ordered feed
+    // first, TMDB as the documented fallback when the session is unavailable.
+    const feed =
+      (await getMoctaleTrailerFeed(kind, page)) ?? (await getTrailerFeed(kind, page));
     return json(feed, { ttl: 1800, stale: 86400 });
   });
 }
 
-/** GET /api/health — cheap liveness probe for the deployment checklist. */
+/**
+ * GET /api/health — cheap liveness probe for the deployment checklist.
+ * Reports only whether each integration is configured, never a value.
+ */
 export function health(): Response {
-  return json({ ok: true, runtime: "cloudflare-workers" }, { ttl: 0 });
+  return json(
+    {
+      ok: true,
+      runtime: "cloudflare-workers",
+      config: {
+        tmdb: Boolean(process.env.TMDB_API_KEY?.trim()),
+        supabase: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()),
+        moctale: Boolean(process.env.MOCTALE_COOKIE?.trim()),
+        opensubtitles: Boolean(process.env.OPENSUBTITLES_API_KEY?.trim()),
+      },
+    },
+    { ttl: 0 }
+  );
 }

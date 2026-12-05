@@ -7,7 +7,9 @@ import type { MediaSummary } from "@/types";
 // Maps `watch_history` rows to the ProgressEntry shape the client library uses.
 export const dynamic = "force-dynamic";
 
-const UNAUTH = NextResponse.json({ error: "Not signed in" }, { status: 401 });
+// Per-call response: see the note in api/watchlist/route.ts — a shared
+// Response cannot be returned from more than one request on Workers.
+const UNAUTH = () => NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
 function keyFor(mediaId: string, episode: EpisodeRef | null): string {
   return episode
@@ -17,7 +19,7 @@ function keyFor(mediaId: string, episode: EpisodeRef | null): string {
 
 export async function GET() {
   const ctx = await getSessionContext();
-  if (!ctx) return UNAUTH;
+  if (!ctx) return UNAUTH();
 
   const { data, error } = await ctx.supabase
     .from("watch_history")
@@ -55,7 +57,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const ctx = await getSessionContext();
-  if (!ctx) return UNAUTH;
+  if (!ctx) return UNAUTH();
 
   let body: { entry?: ProgressEntry };
   try {
@@ -103,7 +105,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   const ctx = await getSessionContext();
-  if (!ctx) return UNAUTH;
+  if (!ctx) return UNAUTH();
 
   const url = new URL(request.url);
   const mediaId = url.searchParams.get("media_id");

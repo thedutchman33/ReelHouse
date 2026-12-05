@@ -8,11 +8,15 @@ import type { MediaSummary } from "@/types";
 // stays on its localStorage path.
 export const dynamic = "force-dynamic";
 
-const UNAUTH = NextResponse.json({ error: "Not signed in" }, { status: 401 });
+// Built per call, never shared: a Response owns a body stream, and reusing one
+// across requests breaks on runtimes that bind streams to their request
+// (Cloudflare Workers raises "Cannot perform I/O on behalf of a different
+// request"). A factory keeps the Next.js behaviour identical.
+const UNAUTH = () => NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
 export async function GET() {
   const ctx = await getSessionContext();
-  if (!ctx) return UNAUTH;
+  if (!ctx) return UNAUTH();
 
   const { data, error } = await ctx.supabase
     .from("watchlist")
@@ -35,7 +39,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const ctx = await getSessionContext();
-  if (!ctx) return UNAUTH;
+  if (!ctx) return UNAUTH();
 
   let body: { action?: "add" | "remove"; item?: MediaSummary; media_id?: string };
   try {

@@ -20,7 +20,8 @@ import SearchClient from "@/components/search/SearchClient";
 import DetailContent from "@/components/detail/DetailContent";
 import TrailersView from "@/components/trailers/TrailersView";
 import PlaybackContainer from "@/components/playback/PlaybackContainer";
-import type { Media, MediaRow as RowType, MediaSummary, PlaybackServer, Season } from "@/types";
+import type { Media, MediaRow as RowType, MediaSummary, Season } from "@/types";
+import type { PlaybackPlan } from "@/lib/playback/types";
 import { apiGet, useApi } from "../lib/api";
 import { NotFoundView } from "./misc";
 
@@ -178,18 +179,19 @@ function DetailLoading() {
 
 export function DetailPage({ type, id }: { type: string; id: string }) {
   const { data, error, loading } = useApi<Media>(`/api/media/${type}/${id}`);
+  // The Moctale snapshot is a separate, slow scrape on purpose: the detail page
+  // used to await it during SSR (~1.1s cold), which is exactly the latency this
+  // migration removes. It fills in below the fold once it arrives.
+  const { data: moctale } = useApi<Parameters<typeof DetailContent>[0]["moctale"]>(
+    data ? `/api/moctale/snapshot?type=${type}&id=${id}` : null
+  );
   if (loading) return <DetailLoading />;
   if (error || !data) return <NotFoundView />;
   return (
     <div className="red-accent">
-      <DetailContent media={data} moctale={null} />
+      <DetailContent media={data} moctale={moctale ?? null} />
     </div>
   );
-}
-
-interface WatchPlan {
-  servers: PlaybackServer[];
-  selectedId?: string;
 }
 
 export function WatchPage({ type, id }: { type: string; id: string }) {
@@ -198,7 +200,10 @@ export function WatchPage({ type, id }: { type: string; id: string }) {
   const episode = params.get("e") ?? "";
   const startAt = params.get("t") ?? "";
   const { data: media, error } = useApi<Media>(`/api/media/${type}/${id}`);
-  const { data: plan } = useApi<WatchPlan>(
+  // <PlaybackContainer> reads `providers` (the configured servers) and
+  // `candidates` (their expanded URLs), so the plan type is PlaybackPlan — not
+  // the old {servers} shape, which left the picker empty.
+  const { data: plan } = useApi<PlaybackPlan>(
     media ? `/api/watch-plan?type=${type}&id=${id}&s=${season}&e=${episode}` : null
   );
 
@@ -232,7 +237,7 @@ export function WatchPage({ type, id }: { type: string; id: string }) {
         overview={media.overview}
         runtime={media.runtime}
         seasons={seasons}
-        plan={plan as never}
+        plan={plan}
         initialSeasonNumber={type === "movie" ? undefined : seasonNum}
         initialEpisodeNumber={type === "movie" ? undefined : epNum}
         initialSeconds={Number.isFinite(seconds) && seconds > 0 ? seconds : undefined}

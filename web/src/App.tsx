@@ -35,6 +35,9 @@ const sections = {
   Settings: lazy(() => import("./pages/sections").then((m) => ({ default: m.SettingsPage }))),
   MyList: lazy(() => import("./pages/sections").then((m) => ({ default: m.MyListPage }))),
   Calendar: lazy(() => import("./pages/sections").then((m) => ({ default: m.CalendarPage }))),
+  Ott: lazy(() => import("./pages/sections").then((m) => ({ default: m.OttIndexPage }))),
+  OttCatalog: lazy(() => import("./pages/sections").then((m) => ({ default: m.OttCatalogPage }))),
+  WatchLive: lazy(() => import("./pages/sections").then((m) => ({ default: m.WatchLivePage }))),
 };
 
 const misc = {
@@ -103,6 +106,16 @@ function RouteView() {
     case "settings":
       element = <sections.Settings />;
       break;
+    case "ott":
+      element = match.params.id ? (
+        <sections.OttCatalog id={match.params.id} />
+      ) : (
+        <sections.Ott />
+      );
+      break;
+    case "watch-live":
+      element = <sections.WatchLive kind={match.params.kind as "f1" | "cricket"} />;
+      break;
     case "static":
       element = <misc.Static slug={match.params.slug} />;
       break;
@@ -132,8 +145,11 @@ export default function App() {
   // loader sit above the page, the navbar is fixed, and <main> clears it with
   // --rh-nav-h. Nothing about the visual shell changes.
   return (
-    <AuthProvider>
-      <RouterProvider>
+    // RouterProvider must be outermost: AuthProvider calls useRouter() to return
+    // to the page after a successful sign-in, and in the Next app the router
+    // context was global. Nesting it inside would leave that hook context-less.
+    <RouterProvider>
+      <AuthProvider>
         <BootSplash />
         <PageLoader />
         <ResourceHints />
@@ -144,7 +160,7 @@ export default function App() {
           <RouteView />
         </main>
         <Footer />
-      </RouterProvider>
-    </AuthProvider>
+      </AuthProvider>
+    </RouterProvider>
   );
 }
