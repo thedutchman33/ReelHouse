@@ -23,17 +23,29 @@
   // module scope (`const TMDB_KEY = process.env.TMDB_API_KEY`), so without this
   // flag they would see an empty environment and fall back to sample data.
   "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
+  // Keep the workers.dev URL reachable as a fallback origin until the custom
+  // domain's DNS records are clean. Wrangler otherwise sets this to false.
+  "workers_dev": true,
   "assets": {
     "directory": "./web-dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*", "/auth/*"]
   },
+  // Route the apex and www straight into this Worker. Routes are used instead of
+  // `custom_domain` because the zone still holds external A/CNAME records; a route
+  // overrides them while they stay proxied through Cloudflare.
+  "routes": [
+    { "pattern": "reelhouse.me/*", "zone_name": "reelhouse.me" },
+    { "pattern": "www.reelhouse.me/*", "zone_name": "reelhouse.me" }
+  ],
   "observability": {
     "enabled": true
   },
   "vars": {
     // Non-secret defaults. Secrets are set with `wrangler secret put`.
+    // Auth redirects are built from this origin, so it must be the origin that
+    // actually serves this Worker.
     "SITE_URL": "https://reelhouse.me",
     // AniList blocks Cloudflare Worker egress; the Worker calls the
     // authenticated Supabase relay. Set ANILIST_RELAY_SECRET with

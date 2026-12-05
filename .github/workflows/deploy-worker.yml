@@ -1,0 +1,36 @@
+name: Deploy Worker
+
+# Ship the SPA Worker to Cloudflare on every push to main.
+#
+# Requires two repository secrets:
+#   CLOUDFLARE_API_TOKEN   – token scoped to Workers Scripts:Edit,
+#                            Workers Routes:Edit and Account Settings:Read on the
+#                            ReelHouse account.
+#   CLOUDFLARE_ACCOUNT_ID  – the account that owns the `reelhouse` Worker.
+# Worker secrets (TMDB_API_KEY, …) are stored on Cloudflare and survive deploys.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      # build:cf = bundle the API Worker, then build the Vite SPA into web-dist/.
+      - run: npm run build:cf
+      - run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
