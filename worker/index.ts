@@ -13,7 +13,7 @@
 // memory, or touch a filesystem. Both keep it inside the Free plan's 10 ms CPU
 // budget and make every request stateless and horizontally free.
 // ---------------------------------------------------------------------------
-import { home, health, media, trailers } from "./api/catalog";
+import { hero, heroArt, home, homeRow, health, media, trailers } from "./api/catalog";
 import {
   games,
   releaseCalendar,
@@ -152,6 +152,16 @@ async function handleApi(
 
   if (pathname === "/api/health") return health();
   if (pathname === "/api/home") return home(request, ctx);
+  if (pathname === "/api/home/hero") return hero(request, ctx);
+  const heroArtMatch = /^\/api\/home\/hero-art\/([^/]+)\/([^/]+)$/.exec(pathname);
+  if (heroArtMatch) {
+    return heroArt(request, ctx, {
+      type: decodeURIComponent(heroArtMatch[1]),
+      id: decodeURIComponent(heroArtMatch[2]),
+    });
+  }
+  const homeRowMatch = /^\/api\/home\/rows\/([A-Za-z0-9-]+)$/.exec(pathname);
+  if (homeRowMatch) return homeRow(request, ctx, { key: homeRowMatch[1] });
   if (pathname === "/api/trailers") return trailers(request, ctx);
   if (pathname === "/api/games") return games(request, ctx);
   if (pathname === "/api/release-week") return releaseWeek(request, ctx);

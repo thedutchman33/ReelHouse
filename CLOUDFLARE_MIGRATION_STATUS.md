@@ -38,7 +38,11 @@ succeeded on retry; no config change was needed.
 
 | Area | Evidence on the deployed Worker |
 | --- | --- |
-| Live catalogue (real TMDB) | `/api/home` hero = The Man with the Bag / Clayface / Whalefall (not sample data), 12 rows; `/api/media/movie/603` = The Matrix; `/api/media/tv/1399` = Game of Thrones, 8 seasons |
+| Live catalogue (real TMDB) | `/api/home/hero` = The Man with the Bag / Clayface / Whalefall (not sample data), 12 separate row endpoints; `/api/media/movie/603` = The Matrix; `/api/media/tv/1399` = Game of Thrones, 8 seasons |
+| Home page | All 12 rows render on the deployed SPA (Trending, Top 10, India, Bollywood, Doomsday, Anime, New, Acclaimed, Editor's, Sci-Fi, Action, Comedy); hero artwork fills in per slide |
+| F1 page | `/api/f1/schedule` 200 with 23 real 2026 rounds and the Abu Dhabi weekend; `/f1` desktop render verified (no offline card) |
+| Cricket page | `/api/cricket?gender=men` 19 fixtures / 59 results / 100 players; `/api/cricket/rankings` 3 tables; `/cricket` desktop render verified |
+| Document titles | Home, static routes and data routes set the production strings, including on client-side navigation (`TV Shows \| REELHOUSE`, `The Matrix Watch \| REELHOUSE`) |
 | Search / browse / season | `/api/search?q=matrix&type=movie` 20 results; `/api/browse?type=movie` 159 items; `/api/seasons/1399/1` episodes |
 | Video providers | `/api/watch-plan?type=movie&id=603` lists 13 movie-capable providers (VidReal is TV-only) and 14 on TV; every template expands with the right id/season/episode; default VidBolt (priority 10); built-in surface last |
 | Provider origin allowlist | Every candidate carries `allowedOrigins`; `/api/watch-plan` includes Videasy's `vidy.st` + `www.vidy.st` + `videasy.to` and VidFast's `.vc` + `.pro` |
@@ -69,10 +73,9 @@ headless captures **on production as well** (the provider refuses or blocks this
 environment/geo). That is upstream, not a parity defect; it also means actual
 stream playback inside the iframe was not verified here.
 
-Known metadata difference: the SPA uses one document title
-(`REELHOUSE - Movies, TV, Anime, Formula 1, Cricket & Games`), while production
-sets per-page titles (`The Matrix Watch | REELHOUSE`). This is not a visual
-difference but is a real parity gap; fixing it needs client-side title updates.
+The SPA now applies production's per-page titles (see `web/src/lib/page-title.ts`),
+including on client-side navigation; the shell no longer keeps one title for every
+route.
 
 ## Provider configuration moved out of the environment
 
@@ -140,6 +143,17 @@ to the loaded URL's own origin, which is what the client adds automatically.
 3. **`TMDB_API_BASE` was not copied into `.dev.vars`,** so local Workers used the
    canonical host, which this machine's DNS resolves to a blackholed address.
    The documented `api.tmdb.org` fallback is now copied, and local live data works.
+4. **workerd rejects `cache: "force-cache"` before sending the request.** Workerd
+   throws `TypeError: Unsupported cache mode: force-cache`, so every BCCI and ICC
+   fetch rejected and the cricket dashboard/rankings returned 502. Next's default
+   fetch cache is already force-cache, so the option was removed from all five
+   cricket providers with no change on Vercel.
+5. **OpenF1 blocks every keyless request while any session is live** (historical
+   data included), which is exactly when `/f1` is opened. `/api/f1/schedule` now
+   falls back to f1api.dev's real weekend session times; the OpenF1 path remains
+   primary and honours an optional `OPENF1_API_KEY` bearer token. The fallback's
+   synthetic session/meeting keys mean telemetry for those sessions needs OpenF1
+   to answer again.
 
 The local TMDB failure was **network/DNS, not the application**: `curl` to
 `api.themoviedb.org` timed out, public DNS returned Fastly IPs, and a direct
@@ -161,19 +175,21 @@ updated 2026-10-29); waiting on I/O does not count.
 | `/api/media/movie/603` | 7 ms cold | |
 | `/api/nope` (404) | 1 ms | |
 | `GET /api/progress` (405) | 19 ms | one outlier |
-| `/api/home` cache **HIT** | 1–2 ms | normal user path |
-| `/api/home` cache **MISS** | **31–64 ms** | rebuilds 13 rows + hero |
+| `/api/home` (frame: OTT rail + live flag) | 7 ms | cold miss |
+| `/api/home/hero` (slide list) | 5 ms | cold miss |
+| `/api/home/hero-art/:type/:id` | 2–4 ms | one slide's logo + certification |
+| `/api/home/rows/*` (10 rows) | 1–7 ms | cold miss, one TMDB call each |
+| `/api/home/rows/doomsday` | **11 ms** | per-id MCU details; one over the limit |
+| `/api/f1/schedule` | **16 ms** | fallback calendar mapping (OpenF1 blocked) |
+| `/api/live` | **21 ms** | live-stamp fan-out |
 
-**Conclusion:** the common path (cached home, plans, stats, static assets) is
-comfortably inside 10 ms. A `/api/home` cache miss is consistently 3–6× over the
-Free CPU budget. Cloudflare's documented "built-in flexibility" allowed those
-requests to complete during testing (no `1102` observed), but a cold miss every
-5 minutes per colo could start hitting `Error 1102: Worker exceeded resource
-limits`. **Do not claim guaranteed Free-tier CPU fit for `/api/home` cold misses.**
-
-Next action if that must be eliminated: split `/api/home` into per-row endpoints
-(each one TMDB call, ~2–4 ms) or serve a precomputed home payload. Both keep the
-UI; the first makes rows load progressively.
+**Conclusion:** the old `/api/home` cold miss (31–64 ms) is gone. Every home
+invocation is now 7 ms or less except `rows/doomsday` at 11 ms, which is one
+millisecond over the Free budget. `/api/f1/schedule` (16 ms) and `/api/live`
+(21 ms) are still over on cold misses; they are separate from the home split and
+need their own reduction before claiming a blanket Free CPU fit. Cloudflare's
+documented "built-in flexibility" has so far let these complete without `1102`,
+but that is not a guarantee.
 
 Memory (128 MB limit) and subrequest counts are **not exposed** by `wrangler
 tail`; they were not measured. The home fan-out is bounded to 4 concurrent TMDB
@@ -181,16 +197,17 @@ connections and stays well under the 50-subrequest Free cap by construction.
 
 ## Not done / blockers
 
-1. **`/api/home` cold-miss CPU** — see above. Measured, documented, not yet
-   redesigned.
-2. **Signed-in auth E2E** — no test credentials were provided. Login, logout,
-   OAuth, refresh, recovery, RLS, My List/history sync and notifications were
-   not exercised with a real session; only 401/callback behaviour was verified.
+1. **Remaining cold-miss CPU** — `rows/doomsday` (11 ms), `/api/f1/schedule`
+   (16 ms) and `/api/live` (21 ms) are still above 10 ms. See the table above.
+2. **Signed-in auth E2E** — `scripts/e2e-auth.mjs` now covers password login, a
+   wrong-password rejection, access-token identity, refresh-token exchange, anon
+   RLS denial (read + write) and a My List insert/read/delete round trip. It
+   **skips with exit 2** because no dedicated test account was supplied. Run it
+   with `E2E_SUPABASE_EMAIL` / `E2E_SUPABASE_PASSWORD`; cross-user isolation still
+   needs a second account.
 3. **Provider iframe playback** — the players return a blocked/403 document in
    this environment, on production too; stream playback itself is unverified.
 4. **Memory and subrequest counts** — not exposed by the available tooling.
-5. **Per-page document titles** — the SPA keeps one title; production uses
-   route-specific titles.
 
 ## Commands
 

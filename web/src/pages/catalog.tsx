@@ -5,7 +5,7 @@
 // identical props, identical wrapper classes — with `await dataFn()` replaced by
 // a client fetch of the endpoint that now wraps the same data function.
 // ---------------------------------------------------------------------------
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Hero from "@/components/hero/Hero";
 import MediaRow from "@/components/media/MediaRow";
@@ -22,6 +22,7 @@ import TrailersView from "@/components/trailers/TrailersView";
 import PlaybackContainer from "@/components/playback/PlaybackContainer";
 import type { Media, MediaRow as RowType, MediaSummary, Season } from "@/types";
 import type { PlaybackPlan } from "@/lib/playback/types";
+import { HOME_ROW_KEYS } from "@/lib/home-rows";
 import { apiGet, useApi } from "../lib/api";
 import { usePageTitle } from "../lib/page-title";
 import { NotFoundView } from "./misc";
@@ -42,24 +43,94 @@ const ROW_EYEBROWS: Record<string, string> = {
 };
 
 interface HomePayload {
-  hero: MediaSummary[];
-  rows: RowType[];
   providers: Parameters<typeof OttRow>[0]["providers"];
   live: boolean;
 }
 
+interface HeroPayload {
+  items: MediaSummary[];
+}
+
 export function HomePage() {
   const { data, loading } = useApi<HomePayload>("/api/home");
+  const { data: heroData } = useApi<HeroPayload>("/api/home/hero");
+  const [hero, setHero] = useState<MediaSummary[]>([]);
+  const [rows, setRows] = useState<RowType[]>([]);
 
-  const layout = useMemo(() => {
-    const rows = data?.rows ?? [];
-    return {
-      editors: rows.find((row) => row.key === "editors"),
-      main: rows.filter((row) => row.key !== "editors"),
+  useEffect(() => {
+    if (!heroData?.items.length) return;
+    setHero(heroData.items);
+    const controller = new AbortController();
+    let alive = true;
+    void Promise.all(
+      heroData.items.map(async (item) => {
+        if (!item.tmdbId) return null;
+        try {
+          const art = await apiGet<{ certification: string | null; logoUrl: string | null }>(
+            `/api/home/hero-art/${item.type}/${item.tmdbId}`,
+            controller.signal
+          );
+          return { id: item.id, art };
+        } catch {
+          return null;
+        }
+      })
+    ).then((results) => {
+      if (!alive) return;
+      setHero((current) =>
+        current.map((item) => {
+          const hit = results.find((entry) => entry?.id === item.id);
+          if (!hit) return item;
+          return {
+            ...item,
+            certification: hit.art.certification ?? undefined,
+            logoUrl: hit.art.logoUrl ?? undefined,
+          };
+        })
+      );
+    });
+    return () => {
+      alive = false;
+      controller.abort();
+    };
+  }, [heroData]);
+
+  // Each row is its own Worker invocation: together they used to cost more
+  // than the Free plan's 10 ms CPU budget, while one row stays well inside it.
+  useEffect(() => {
+    if (!data) return;
+    const controller = new AbortController();
+    let alive = true;
+    for (const key of HOME_ROW_KEYS) {
+      apiGet<RowType>(`/api/home/rows/${key}`, controller.signal)
+        .then((row) => {
+          if (!alive || !row.items?.length) return;
+          setRows((current) =>
+            current.some((entry) => entry.key === row.key) ? current : [...current, row]
+          );
+        })
+        .catch(() => {
+          // An empty/failed row simply stays absent; the rest of the page is fine.
+        });
+    }
+    return () => {
+      alive = false;
+      controller.abort();
     };
   }, [data]);
 
-  if (loading || !data) {
+  const layout = useMemo(() => {
+    const byKey = new Map(rows.map((row) => [row.key, row]));
+    const ordered = HOME_ROW_KEYS.map((key) => byKey.get(key)).filter(
+      (row): row is RowType => Boolean(row)
+    );
+    return {
+      editors: ordered.find((row) => row.key === "editors"),
+      main: ordered.filter((row) => row.key !== "editors"),
+    };
+  }, [rows]);
+
+  if (loading || !data || !hero.length) {
     return (
       <div className="container-rh py-24">
         <div className="h-8 w-56 animate-pulse rounded bg-white/10" />
@@ -75,7 +146,7 @@ export function HomePage() {
   return (
     <>
       <div className="red-accent -mt-[var(--rh-nav-h)]">
-        <Hero items={data.hero} />
+        <Hero items={hero} />
       </div>
 
       <div className="red-accent relative z-10 mt-7 pb-10 sm:mt-8">

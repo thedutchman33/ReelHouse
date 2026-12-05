@@ -10,8 +10,9 @@
 // response is cached at the edge with stale-while-revalidate.
 // ---------------------------------------------------------------------------
 import {
-  getHeroItems,
-  getHomeRows,
+  getHeroArt,
+  getHeroBase,
+  getHomeRow,
   getMediaDetail,
   getTrailerFeed,
   getWatchProviders,
@@ -20,22 +21,59 @@ import {
 import { parseTrailerKind, parseTrailerPage } from "@/lib/trailers";
 import { getMoctaleTrailerFeed } from "@/lib/moctale-trailers-server";
 import type { MediaType } from "@/types";
+import { isHomeRowKey } from "@/lib/home-rows";
 import { cachedJson, json } from "../lib/cache";
 
 const MEDIA_TYPES: readonly MediaType[] = ["movie", "tv", "anime"];
 
-/** GET /api/home — everything the home page needs, in one round trip. */
+/**
+ * GET /api/home — the frame (hero, OTT rail, live flag). Rows are separate
+ * requests: composing all twelve here cost 31–64 ms CPU on a miss, over the
+ * Free plan's 10 ms limit.
+ */
 export async function home(request: Request, ctx: ExecutionContext): Promise<Response> {
   return cachedJson(request, ctx, { ttl: 300, stale: 3600 }, async () => {
-    const [hero, rows, providers] = await Promise.all([
-      getHeroItems(),
-      getHomeRows(),
-      getWatchProviders("US"),
-    ]);
-    return json(
-      { hero, rows, providers, live: isLiveMetadata() },
-      { ttl: 300, stale: 3600 }
-    );
+    const providers = await getWatchProviders("US");
+    return json({ providers, live: isLiveMetadata() }, { ttl: 300, stale: 3600 });
+  });
+}
+
+/** GET /api/home/hero — the slide list, without the heavier artwork calls. */
+export async function hero(request: Request, ctx: ExecutionContext): Promise<Response> {
+  return cachedJson(request, ctx, { ttl: 300, stale: 3600 }, async () => {
+    const items = await getHeroBase();
+    return json({ items }, { ttl: 300, stale: 3600 });
+  });
+}
+
+/** GET /api/home/hero-art/:type/:id — certification + logo for one slide. */
+export async function heroArt(
+  request: Request,
+  ctx: ExecutionContext,
+  params: { type: string; id: string }
+): Promise<Response> {
+  const type = params.type as MediaType;
+  const id = Number(params.id);
+  if (!MEDIA_TYPES.includes(type) || !Number.isFinite(id) || id <= 0) {
+    return json({ error: "bad_request" }, { status: 400 });
+  }
+  return cachedJson(request, ctx, { ttl: 3600, stale: 86400 }, async () => {
+    return json(await getHeroArt(type, id), { ttl: 3600, stale: 86400 });
+  });
+}
+
+/** GET /api/home/rows/:key — one row, so each invocation stays inside the CPU budget. */
+export async function homeRow(
+  request: Request,
+  ctx: ExecutionContext,
+  params: { key: string }
+): Promise<Response> {
+  const key = params.key;
+  if (!isHomeRowKey(key)) return json({ error: "not_found" }, { status: 404 });
+  return cachedJson(request, ctx, { ttl: 300, stale: 3600 }, async () => {
+    const row = await getHomeRow(key);
+    if (!row) return json({ error: "not_found" }, { status: 404 });
+    return json(row, { ttl: 300, stale: 3600 });
   });
 }
 

@@ -12,6 +12,7 @@ import {
   sortTrailersNewest,
 } from "@/lib/trailers";
 import { mediaId } from "@/lib/utils";
+import { HOME_ROW_KEYS, HOME_ROW_TITLES, type HomeRowKey } from "@/lib/home-rows";
 import type {
   Episode,
   Media,
@@ -373,155 +374,166 @@ function compactForCard(item: MediaSummary): MediaSummary {
   return { ...item, overview: undefined, backdropUrl: undefined };
 }
 
-const liveHomeRows = cache(async (): Promise<MediaRow[]> => {
+function rowOf(key: HomeRowKey, items: MediaSummary[], ranked = false): MediaRow | null {
+  const compact = items.map(compactForCard);
+  if (!compact.length) return null;
+  return { key, title: HOME_ROW_TITLES[key], ...(ranked ? { ranked: true } : {}), items: compact };
+}
+
+/** One row's TMDB work. Each branch is a separate Worker invocation. */
+async function buildHomeRow(key: HomeRowKey): Promise<MediaRow | null> {
   const recent = threeYearsAgo();
   const today = todayISO();
 
-  const [
-    trending,
-    top,
-    popMovies,
-    popTv,
-    topRated,
-    scifi,
-    action,
-    comedy,
-    india,
-    bollywood,
-    editors,
-    animeTv,
-    animeMovie,
-  ] = await Promise.all([
-    tmdb("/trending/movie/week", { language: "en-US", include_adult: "false" }, 60 * 15),
-    tmdb("/trending/all/day", { language: "en-US", include_adult: "false" }, 60 * 15),
-    tmdb("/movie/popular", { language: "en-US" }, 60 * 30),
-    tmdb("/tv/popular", { language: "en-US" }, 60 * 30),
-    tmdb("/movie/top_rated", { language: "en-US" }, 60 * 60),
-    // Genre rows: recency-biased (last 3 years) so rows feel current.
-    tmdb("/discover/movie", {
-      with_genres: "878",
-      sort_by: "popularity.desc",
-      language: "en-US",
-      "primary_release_date.gte": recent,
-    }),
-    tmdb("/discover/movie", {
-      with_genres: "28",
-      sort_by: "popularity.desc",
-      language: "en-US",
-      "primary_release_date.gte": recent,
-    }),
-    tmdb("/discover/movie", {
-      with_genres: "35",
-      sort_by: "popularity.desc",
-      language: "en-US",
-      "primary_release_date.gte": recent,
-    }),
-    // TMDB's region parameter on /movie/popular — a real India-specific ranking.
-    tmdb("/movie/popular", { region: "IN", language: "en-US" }, 60 * 60),
-    // Bollywood: one curated row mixing the best of Hindi cinema —
-    // most anticipated upcoming releases, latest 7+ rated releases,
-    // and box office superhits. Interleaved so the row reads fresh throughout.
-    tmdb("/discover/movie", {
-      with_original_language: "hi",
-      sort_by: "popularity.desc",
-      language: "en-US",
-      include_adult: "false",
-      "vote_count.gte": "1",
-    }, 60 * 30),
-    // Editor's choices: high-rated, but restricted to recent + enough votes.
-    tmdb("/discover/movie", {
-      sort_by: "vote_average.desc",
-      language: "en-US",
-      "vote_count.gte": "500",
-      "vote_average.gte": "7",
-      "primary_release_date.gte": recent,
-    }),
-    // Anime row: same cross-type definition as the /anime page — Japanese
-    // originals with the Animation genre, both series and films.
-    tmdb("/discover/tv", {
-      with_genres: "16",
-      with_original_language: "ja",
-      sort_by: "popularity.desc",
-      include_adult: "false",
-    }, 60 * 30),
-    tmdb("/discover/movie", {
-      with_genres: "16",
-      with_original_language: "ja",
-      sort_by: "popularity.desc",
-      include_adult: "false",
-    }, 60 * 30),
-  ]);
-
-  // Anime row is AniList-native (trending right now) — the two TMDB discover
-  // fetches remain only as the fallback when AniList is unreachable.
-  const anilistRow = await anilistTrending(18);
-
-  const newPopular = [...liveList(popMovies, "movie"), ...liveList(popTv, "tv")]
-    .sort((a, b) => (b.releaseDate ?? "").localeCompare(a.releaseDate ?? ""))
-    .slice(0, 16);
-
-  // The curated Doomsday watch-order is fetched separately (per-id, cached).
-  const mcu = await doomsdayWatchOrder();
-
-  // ---- Bollywood curation: one row mixing the best Hindi cinema has ----
-  // Pull from the popularity-ranked Hindi pool and interleave three tiers:
-  //   1. Most anticipated (upcoming, massive buzz)
-  //   2. Latest quality releases (released in the last year, rating ≥ 7)
-  //   3. Box office superhits (already popular + released — blockbusters)
-  // Deduped and capped at 18 so the row is rich but scannable.
-  let bollywoodRow: MediaSummary[] = [];
-  {
-    const all = liveList(bollywood, "movie").filter((m) => m.posterUrl);
-    const upcoming = all
-      .filter((m) => (m.releaseDate ?? "") > today)
-      .slice(0, 3);
-    const qualityRecent = all
-      .filter(
-        (m) =>
-          (m.releaseDate ?? "") <= today &&
-          (m.releaseDate ?? "") >= `${new Date().getFullYear() - 1}-01-01` &&
-          (m.rating ?? 0) >= 7
-      )
-      .slice(0, 8);
-    const blockbusters = all
-      .filter((m) => (m.releaseDate ?? "") <= today)
-      .slice(0, 8);
-    const seen = new Set<string>();
-    for (const m of [...upcoming, ...qualityRecent, ...blockbusters]) {
-      if (seen.has(m.id)) continue;
-      seen.add(m.id);
-      bollywoodRow.push(m);
-      if (bollywoodRow.length >= 18) break;
+  switch (key) {
+    case "trending": {
+      const data = await tmdb(
+        "/trending/movie/week",
+        { language: "en-US", include_adult: "false" },
+        60 * 15
+      );
+      return rowOf(key, liveList(data).slice(0, 16));
+    }
+    case "top10": {
+      const data = await tmdb(
+        "/trending/all/day",
+        { language: "en-US", include_adult: "false" },
+        60 * 15
+      );
+      return rowOf(key, liveList(data).slice(0, 10), true);
+    }
+    case "topIndia": {
+      // TMDB's region parameter on /movie/popular — a real India-specific ranking.
+      const data = await tmdb("/movie/popular", { region: "IN", language: "en-US" }, 60 * 60);
+      return rowOf(key, liveList(data, "movie").slice(0, 16));
+    }
+    case "bollywood": {
+      // Most anticipated upcoming releases, latest 7+ rated releases, and box
+      // office superhits, interleaved so the row reads fresh throughout.
+      const data = await tmdb(
+        "/discover/movie",
+        {
+          with_original_language: "hi",
+          sort_by: "popularity.desc",
+          language: "en-US",
+          include_adult: "false",
+          "vote_count.gte": "1",
+        },
+        60 * 30
+      );
+      const all = liveList(data, "movie").filter((m) => m.posterUrl);
+      const upcoming = all.filter((m) => (m.releaseDate ?? "") > today).slice(0, 3);
+      const qualityRecent = all
+        .filter(
+          (m) =>
+            (m.releaseDate ?? "") <= today &&
+            (m.releaseDate ?? "") >= `${new Date().getFullYear() - 1}-01-01` &&
+            (m.rating ?? 0) >= 7
+        )
+        .slice(0, 8);
+      const blockbusters = all.filter((m) => (m.releaseDate ?? "") <= today).slice(0, 8);
+      const seen = new Set<string>();
+      const items: MediaSummary[] = [];
+      for (const m of [...upcoming, ...qualityRecent, ...blockbusters]) {
+        if (seen.has(m.id)) continue;
+        seen.add(m.id);
+        items.push(m);
+        if (items.length >= 18) break;
+      }
+      return rowOf(key, items);
+    }
+    case "doomsday":
+      return rowOf(key, await doomsdayWatchOrder());
+    case "anime": {
+      // AniList-native (trending right now); TMDB discover is only the fallback.
+      const anilist = await anilistTrending(18);
+      if (anilist.length) return rowOf(key, anilist);
+      const [tv, movie] = await Promise.all([
+        tmdb(
+          "/discover/tv",
+          {
+            with_genres: "16",
+            with_original_language: "ja",
+            sort_by: "popularity.desc",
+            include_adult: "false",
+          },
+          60 * 30
+        ),
+        tmdb(
+          "/discover/movie",
+          {
+            with_genres: "16",
+            with_original_language: "ja",
+            sort_by: "popularity.desc",
+            include_adult: "false",
+          },
+          60 * 30
+        ),
+      ]);
+      return rowOf(key, interleave(liveList(tv, "tv"), liveList(movie, "movie")).slice(0, 18));
+    }
+    case "new": {
+      const [movies, tv] = await Promise.all([
+        tmdb("/movie/popular", { language: "en-US" }, 60 * 30),
+        tmdb("/tv/popular", { language: "en-US" }, 60 * 30),
+      ]);
+      const items = [...liveList(movies, "movie"), ...liveList(tv, "tv")]
+        .sort((a, b) => (b.releaseDate ?? "").localeCompare(a.releaseDate ?? ""))
+        .slice(0, 16);
+      return rowOf(key, items);
+    }
+    case "acclaimed": {
+      const data = await tmdb("/movie/top_rated", { language: "en-US" }, 60 * 60);
+      return rowOf(key, liveList(data, "movie").slice(0, 16));
+    }
+    case "editors": {
+      // High-rated, but restricted to recent + enough votes.
+      const data = await tmdb(
+        "/discover/movie",
+        {
+          sort_by: "vote_average.desc",
+          language: "en-US",
+          "vote_count.gte": "500",
+          "vote_average.gte": "7",
+          "primary_release_date.gte": recent,
+        },
+        60 * 30
+      );
+      return rowOf(key, liveList(data, "movie").slice(0, 16));
+    }
+    case "scifi":
+    case "action":
+    case "feelgood": {
+      const genre = key === "scifi" ? "878" : key === "action" ? "28" : "35";
+      // Genre rows are recency-biased (last 3 years) so they feel current.
+      const data = await tmdb(
+        "/discover/movie",
+        {
+          with_genres: genre,
+          sort_by: "popularity.desc",
+          language: "en-US",
+          "primary_release_date.gte": recent,
+        },
+        60 * 30
+      );
+      return rowOf(key, liveList(data, "movie").slice(0, 16));
     }
   }
+}
 
-  const rows: MediaRow[] = [
-    { key: "trending", title: "Trending Now", items: liveList(trending).slice(0, 16) },
-    { key: "top10", title: "Top 10 Today", ranked: true, items: liveList(top).slice(0, 10) },
-    { key: "topIndia", title: "Top Movies in India", items: liveList(india, "movie").slice(0, 16) },
-    { key: "bollywood", title: "Bollywood", items: bollywoodRow },
-    {
-      key: "doomsday",
-      title: "Prepare for Doomsday",
-      items: mcu,
-    },
-    {
-      key: "anime",
-      title: "Anime",
-      items:
-        anilistRow.length > 0
-          ? anilistRow
-          : interleave(liveList(animeTv, "tv"), liveList(animeMovie, "movie")).slice(0, 18),
-    },
-    { key: "new", title: "New & Popular", items: newPopular },
-    { key: "acclaimed", title: "Critically Acclaimed", items: liveList(topRated, "movie").slice(0, 16) },
-    { key: "editors", title: "Editor's Choices", items: liveList(editors, "movie").slice(0, 16) },
-    { key: "scifi", title: "Sci-Fi & Fantasy", items: liveList(scifi, "movie").slice(0, 16) },
-    { key: "action", title: "Action & Adventure", items: liveList(action, "movie").slice(0, 16) },
-    { key: "feelgood", title: "Comedy & Feel-Good", items: liveList(comedy, "movie").slice(0, 16) },
-  ];
-  return rows.map((r) => ({ ...r, items: r.items.map(compactForCard) })).filter((r) => r.items.length > 0);
-});
+/** One home row, with the sample catalogue as its fallback. */
+export async function getHomeRow(key: HomeRowKey): Promise<MediaRow | null> {
+  if (USE_LIVE) {
+    const row = await buildHomeRow(key);
+    if (row) return row;
+  }
+  return mockHomeRows().find((row) => row.key === key) ?? null;
+}
+
+export async function getHomeRows(): Promise<MediaRow[]> {
+  const rows = await Promise.all(HOME_ROW_KEYS.map((key) => getHomeRow(key)));
+  return rows.filter((row): row is MediaRow => Boolean(row));
+}
 
 // Watch-provider directory (TMDB /watch/providers), ordered by TMDB's own
 // display priority. Real logos come from the provider records themselves.
@@ -1181,14 +1193,6 @@ export async function fetchFeedPool(pool: FeedPool): Promise<MediaSummary[]> {
   return liveList(data, pool.kind).slice(0, 24).map(compactForCard);
 }
 
-export async function getHomeRows(): Promise<MediaRow[]> {
-  if (USE_LIVE) {
-    const rows = await liveHomeRows();
-    if (rows.length) return rows;
-  }
-  return mockHomeRows();
-}
-
 /**
  * Official title-logo artwork (the movie/series' own logotype, like the
  * reference hero). Prefers wide English logos, then language-free ones, then
@@ -1238,7 +1242,8 @@ async function getCertification(
   return us?.rating || undefined;
 }
 
-export async function getHeroItems(): Promise<MediaSummary[]> {
+/** Hero slides without the two per-title artwork calls. */
+export async function getHeroBase(): Promise<MediaSummary[]> {
   if (USE_LIVE) {
     const today = todayISO();
     const trending = await tmdb(
@@ -1258,17 +1263,34 @@ export async function getHeroItems(): Promise<MediaSummary[]> {
           m.releaseDate <= today
       )
       .slice(0, 5);
-    if (picks.length >= 3) {
-      return Promise.all(
-        picks.map(async (item) => ({
-          ...item,
-          certification: await getCertification(item.type, item.tmdbId),
-          logoUrl: await getTitleLogo(item.type, item.tmdbId),
-        }))
-      );
-    }
+    if (picks.length >= 3) return picks;
   }
   return mockHero();
+}
+
+/** Certification + title logo for one hero slide (its own Worker invocation). */
+export async function getHeroArt(
+  type: MediaType,
+  tmdbId: number
+): Promise<{ certification: string | null; logoUrl: string | null }> {
+  if (!USE_LIVE) return { certification: null, logoUrl: null };
+  const [certification, logoUrl] = await Promise.all([
+    getCertification(type, tmdbId),
+    getTitleLogo(type, tmdbId),
+  ]);
+  return { certification: certification ?? null, logoUrl: logoUrl ?? null };
+}
+
+export async function getHeroItems(): Promise<MediaSummary[]> {
+  const base = await getHeroBase();
+  if (!USE_LIVE) return base;
+  return Promise.all(
+    base.map(async (item) => ({
+      ...item,
+      certification: await getCertification(item.type, item.tmdbId),
+      logoUrl: await getTitleLogo(item.type, item.tmdbId),
+    }))
+  );
 }
 
 /**
