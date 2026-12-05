@@ -1,6 +1,7 @@
 import "server-only";
 
 import championSeasons from "./f1-champions.json";
+import { F1_DRIVER_CAREERS } from "@/data/f1-careers";
 
 // ---------------------------------------------------------------------------
 // A driver's career, for the profile sheet in the driver directory.
@@ -73,6 +74,19 @@ export async function getDriverCareer(driverId: string): Promise<DriverCareer | 
   if (!/^[a-z0-9_]+$/i.test(driverId)) return null;
   const hit = cache.get(driverId);
   if (hit && Date.now() - hit.at < TTL) return hit.data;
+
+  // Bundled grid totals keep the profile correct when Jolpica rate-limits the
+  // Worker's shared egress (the previous fallback showed 0 starts/0 wins).
+  const bundled = F1_DRIVER_CAREERS[driverId];
+  if (bundled) {
+    const data: DriverCareer = {
+      driverId,
+      championships: TITLE_YEARS[driverId] ?? [],
+      ...bundled,
+    };
+    cache.set(driverId, { at: Date.now(), data });
+    return data;
+  }
 
   try {
     const [starts, wins, seconds, thirds, poles, seasonsJson, teamsJson] = await Promise.all([

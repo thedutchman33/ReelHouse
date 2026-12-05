@@ -25,7 +25,7 @@ shapes the Next.js app produced.
 | --- | --- |
 | URL | https://reelhouse-cf-test.ry2287616.workers.dev |
 | Config | `wrangler.test.jsonc` (own name, **no routes/custom domains**) |
-| Version | `71864bc7-e2ff-4bff-817c-73e6f073f13a` |
+| Version | `0e211dfc-8657-432b-9f3e-7ac8169c5747` |
 | Worker startup | 10 ms (deploy output) |
 | Upload | ~648 KiB / 168 KiB gzip; 4,834 static asset files |
 | Env | 8 secrets uploaded with `wrangler secret bulk .dev.vars` (never committed) |
@@ -62,6 +62,7 @@ throughout.
 | F1 tabs and dialogs | Analytics, Telemetry, Standings, Drivers and the session dropdown were exercised at 1600×1000; no 5xx on the page |
 | F1 historical seasons | 2023, 2024 and 2025 Race classifications return 200 with 20 drivers, official portraits, every lap and stints. Fallback keys are negative; the results/telemetry routes and session resolver now accept and resolve them |
 | F1 portraits | 19–21 driver portraits per season render from bundled official F1 CDN URLs; OpenF1, GP-Tempo and the live timing tower share the same map, so no row falls back to initials unless the driver has no published photo |
+| F1 driver careers | All 25 current-grid profiles return non-zero career starts/wins/podiums/poles from bundled official totals when Jolpica rate-limits Cloudflare. Max Verstappen: 255 starts, 75 wins, 140 podiums, 51 poles, 2015–2026. The client cache-busts the route after a bundle change so Cloudflare's edge cache cannot serve the old zeroed response |
 | F1 race gaps | Classification uses the cumulative session clock (`Time`) at each driver's final lap. The 2026 São Paulo race now shows NOR leader, VER +14.602 and HAD +24.485 instead of the bogus +3136.879 values from summed lap times |
 | Cricket page | `/api/cricket?gender=men` 19 fixtures / 59 results / 100 players; `/api/cricket/rankings` 3 tables; `/cricket` desktop render verified |
 | Document titles | Home, static routes and data routes set the production strings, including on client-side navigation (`TV Shows \| REELHOUSE`, `The Matrix Watch \| REELHOUSE`) |

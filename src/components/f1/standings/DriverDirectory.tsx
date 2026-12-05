@@ -37,6 +37,10 @@ function sharpPortrait(url: string | null): string | null {
 
 const careerCache = new Map<string, DriverCareer>();
 
+// Bump when bundled career totals change so Cloudflare's edge cache cannot keep
+// serving the previous profile response for a day.
+const CAREER_CACHE_VERSION = "2026-12-05";
+
 function CareerBlock({
   driverId,
   season,
@@ -59,7 +63,9 @@ function CareerBlock({
     const controller = new AbortController();
     setCareer(null);
     setState("loading");
-    fetch(`/api/f1/driver?id=${encodeURIComponent(driverId)}`, { signal: controller.signal })
+    fetch(`/api/f1/driver?id=${encodeURIComponent(driverId)}&v=${CAREER_CACHE_VERSION}`, {
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error("career unavailable");
         return (await response.json()) as DriverCareer;
@@ -112,7 +118,9 @@ function CareerBlock({
           Career
         </p>
         <span className="text-[10px] uppercase tracking-[0.12em] text-white/25">
-          {seasons.length ? `${career.firstSeason}–${career.lastSeason}` : season}
+          {career.firstSeason != null
+            ? `${career.firstSeason}–${career.lastSeason ?? season}`
+            : season}
           {seasons.length ? ` · ${seasons.length} season${seasons.length === 1 ? "" : "s"}` : ""}
         </span>
       </div>
