@@ -698,6 +698,13 @@ export default function PlaybackContainer({
   // providers keep the unsandboxed frame they have always had.
   const embedSandbox =
     candidate.surface.kind === "embed" ? candidate.surface.sandbox : undefined;
+  // Origins the provider may report progress from. F1 and cricket plans omit
+  // this; the embed surface then allows only the loaded URL's own origin (the
+  // same-origin sanitizer for cricket).
+  const embedAllowedOrigins =
+    candidate.surface.kind === "embed"
+      ? candidate.surface.allowedOrigins
+      : undefined;
   const isNative = nativeSurface !== null;
   const contextLabel = hasEpisodes
     ? `${media.title} · S${season}:E${episode}`
@@ -872,6 +879,7 @@ export default function PlaybackContainer({
                       title={`${provider.displayName} player — ${contextLabel}`}
                       reloadKey={reloadKey}
                       sandbox={embedSandbox}
+                      allowedOrigins={embedAllowedOrigins}
                       mediaIds={embedMediaIds}
                       mediaType={type === "movie" ? "movie" : "tv"}
                       onProgress={(seconds, duration) => {

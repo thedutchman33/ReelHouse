@@ -32,10 +32,10 @@ import type {
 // The "servers" the built-in player lists are original-named entries that all
 // resolve to those bundled clips, purely to exercise the server-picker UI. This
 // module does NOT and must not resolve real/licensed titles or reuse any real
-// third-party service's name. To go live, either configure an authorized
-// provider slot (playback/registry.ts + docs/video-provider-setup.md) or
-// implement a provider here that calls your AUTHORIZED video partner using
-// VIDEO_PROVIDER_BASE/KEY and returns its normalized sources. Do not wire this
+// third-party service's name. To go live, either add an authorized provider to
+// the catalogue (src/config/video-providers.ts + playback/registry.ts +
+// docs/video-provider-setup.md) or implement a provider here that calls your
+// AUTHORIZED video partner and returns its normalized sources. Do not wire this
 // to unauthorized streams, scrapers, or DRM-circumvention endpoints
 // (PRD §3 "Does Not Ship").
 // ---------------------------------------------------------------------------
@@ -126,8 +126,7 @@ class SampleClipProvider implements VideoProvider {
 }
 
 // Single place to choose the active provider for the built-in surface. Replace
-// this with a factory that returns your authorized partner when
-// VIDEO_PROVIDER_BASE is set.
+// this with a factory that returns your authorized partner.
 function getProvider(): VideoProvider {
   return new SampleClipProvider();
 }
@@ -171,21 +170,22 @@ export async function getPlaybackSource(
 }
 
 // ---------------------------------------------------------------------------
-// Playback plan (five configurable provider slots + the built-in surface).
+// Playback plan (video provider catalogue + the built-in surface).
 //
 // The watch page asks for a PLAN rather than a source: every provider that could
 // serve this title, priority-ordered, plus the payload for the ones that can.
 // The client container then renders whichever one is selected. Provider URLs and
-// configuration live in the environment (see src/lib/playback/registry.ts and
-// docs/video-provider-setup.md) — never in a page or component.
+// configuration live in the checked-in catalogue
+// (src/config/video-providers.ts, normalized by src/lib/playback/registry.ts) —
+// never in a page or component.
 //
-// `providers` is exactly what the provider selector lists: the operator's
-// configured slots and nothing else. Untouched slots are omitted, so the UI can
-// never advertise a provider that does not exist.
+// `providers` is exactly what the provider selector lists: the catalogue entries
+// that serve this media type and nothing else, so the UI can never advertise a
+// provider that cannot play this title.
 //
-// With no slot configured — the state this ships in — `providers` is empty (no
-// selector is shown) and the only candidate is Reelhouse's own built-in surface,
-// so playback behaves exactly as it did before the provider layer existed.
+// With an empty catalogue — the state before the provider layer existed —
+// `providers` is empty (no selector is shown) and the only candidate is
+// Reelhouse's own built-in surface.
 // ---------------------------------------------------------------------------
 
 /** Descriptor + optional candidate for one configurable slot. */
@@ -234,7 +234,18 @@ function describeSlot(
         : provider,
     candidate:
       reason === null && urlTemplate
-        ? { provider, surface: { kind: "embed", urlTemplate } }
+        ? {
+            provider,
+            surface: {
+              kind: "embed",
+              urlTemplate,
+              // The embed surface accepts progress messages only from these
+              // origins (plus this page's own, for same-origin templates).
+              ...(config.messageOrigins.length
+                ? { allowedOrigins: config.messageOrigins }
+                : {}),
+            },
+          }
         : null,
   };
 }

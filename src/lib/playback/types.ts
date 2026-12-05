@@ -19,7 +19,7 @@ import type { MediaType, PlaybackServer } from "@/types";
 // client code (the import is erased at compile time).
 // ---------------------------------------------------------------------------
 
-/** Reelhouse prepares exactly five future provider slots. */
+/** Largest slot number the provider catalogue may use. */
 export const PROVIDER_SLOT_COUNT = 15;
 
 export type ProviderSlotNumber =
@@ -63,9 +63,8 @@ export interface ProviderCapabilities {
 }
 
 /**
- * Static configuration for one of the five slots, read from the environment.
- * All five are unconfigured (and therefore disabled) until an authorized
- * provider is supplied.
+ * Normalized configuration for one catalogue slot, compiled from
+ * src/config/video-providers.ts by the registry.
  */
 export interface ProviderSlotConfig {
   slot: ProviderSlotNumber;
@@ -75,13 +74,19 @@ export interface ProviderSlotConfig {
   enabled: boolean;
   /** Lower sorts first. */
   priority: number;
-  /** Owner-supplied movie player URL template, or null when unset. */
+  /** Movie player URL template, or null when unset. */
   movieUrlTemplate: string | null;
-  /** Owner-supplied TV player URL template, or null when unset. */
+  /** TV player URL template, or null when unset. */
   tvUrlTemplate: string | null;
-  /** Owner-supplied anime player URL template (AniList ids), or null. */
+  /** Anime player URL template (AniList ids), or null. */
   animeUrlTemplate: string | null;
   capabilities: ProviderCapabilities;
+  /**
+   * Origins this provider may post progress messages from, including `www.`
+   * variants and documented redirect hosts. An empty array means "same origin"
+   * (or nothing to allow).
+   */
+  messageOrigins: string[];
   /** Set when the slot has configuration that could not be used (e.g. bad URL). */
   configError?: string;
 }
@@ -130,6 +135,14 @@ export type ResolvedSurface =
        * the real origin EME requires. Only a server-built plan should set this.
        */
       sandbox?: string;
+      /**
+       * Origins the embed may post progress messages from. Set by the server
+       * from the provider catalogue (its own template hosts plus any documented
+       * redirect hosts). When omitted, the embed surface allows only the
+       * loaded URL's origin, which is right for F1's configured players and the
+       * same-origin cricket proxy.
+       */
+      allowedOrigins?: string[];
     };
 
 /** One playable provider plus its payload. */

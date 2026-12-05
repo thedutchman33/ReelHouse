@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import type { VideoProviderConfig } from "@/config/video-providers";
 import {
   canAutoFallback,
   compareProviders,
@@ -31,11 +32,10 @@ import type {
 import type { PlaybackServer } from "@/types";
 
 // ---------------------------------------------------------------------------
-// Provider architecture tests — run with NO real provider connected, which is
-// the point: every rule (registration, priority, enable/disable, manual
-// switching, fallback, movie/TV configuration) is verified against the five
-// generic slots, the built-in surface, and in-test provider fixtures. No mock
-// provider is registered in the app itself.
+// Provider architecture tests. Every rule (catalogue normalization, priority,
+// enable/disable, manual switching, fallback, movie/TV configuration) is
+// verified against the checked-in catalogue, synthetic fixture entries, the
+// built-in surface, and in-test provider fixtures.
 //
 // `server-only` is aliased to a stub by vitest.config.mts, so the server-side
 // registry and provider modules are importable here.
@@ -231,31 +231,23 @@ describe("expandTemplate", () => {
 
 });
 
-// ------------------------- five-slot registry (env) -------------------------
+// ---------------------------- provider catalogue ----------------------------
 
-const SLOT_KEYS = [
-  "NAME",
-  "ENABLED",
-  "PRIORITY",
-  "MOVIE_URL",
-  "TV_URL",
-  "MEDIA_TYPES",
-  "REPORTS_PROGRESS",
-  "REPORTS_FAILURE",
-];
-
-function clearSlotEnv(): void {
-  for (const slot of [1, 2, 3, 4, 5,6,7,8,9,10,11]) {
-    for (const key of SLOT_KEYS) delete process.env[`VIDEO_PROVIDER_${slot}_${key}`];
-  }
+/** One synthetic catalogue entry; tests override only the field under test. */
+function entry(over: Partial<VideoProviderConfig> = {}): VideoProviderConfig {
+  return {
+    slot: 1,
+    name: "Example Provider",
+    priority: 10,
+    movieUrl: "https://example.test/m/{id}",
+    ...over,
+  };
 }
 
-afterEach(clearSlotEnv);
-
-describe("five-slot registry", () => {
-  it("ships five slots, all unconfigured and disabled", () => {
+describe("video provider catalogue", () => {
+  it("ships all fourteen providers, enabled and playable", () => {
     const slots = readProviderSlots();
-    expect(slots).toHaveLength(15);
+    expect(slots).toHaveLength(14);
     expect(slots.map((s) => s.id)).toEqual([
       "provider-1",
       "provider-2",
@@ -271,113 +263,132 @@ describe("five-slot registry", () => {
       "provider-12",
       "provider-13",
       "provider-14",
-      "provider-15",
-    ]);
-    for (const slot of slots) {
-      expect(slot.enabled).toBe(false);
-      expect(slot.movieUrlTemplate).toBeNull();
-      expect(slot.tvUrlTemplate).toBeNull();
-      expect(slot.capabilities.canReportProgress).toBe(false);
-      expect(slot.capabilities.canReportFailure).toBe(false);
-      expect(slot.capabilities.supportedMediaTypes).toEqual([]);
-      expect(isSlotConfigured(slot)).toBe(false);
-      expect(slotUnavailableReason(slot, "movie")).toBe("Not configured");
-      expect(slotUnavailableReason(slot, "tv")).toBe("Not configured");
-    }
-    expect(describePlaybackSlots()).toEqual({ configuredSlots: 0, enabledSlots: 0 });
-  });
-
-  it("defaults priority to slot order and the name to the slot number", () => {
-    const slots = readProviderSlots();
-    expect(slots.map((s) => s.priority)).toEqual([
-      10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150,
     ]);
     expect(slots.map((s) => s.displayName)).toEqual([
-      "Provider 1",
-      "Provider 2",
-      "Provider 3",
-      "Provider 4",
-      "Provider 5",
-      "Provider 6",
-      "Provider 7",
-      "Provider 8",
-      "Provider 9",
-      "Provider 10",
-      "Provider 11",
-      "Provider 12",
-      "Provider 13",
-      "Provider 14",
-      "Provider 15",
+      "Videasy",
+      "Filmu",
+      "VidRock",
+      "VidLink",
+      "VidBolt",
+      "VsEmbed",
+      "VidRift",
+      "VidReal",
+      "VidFast",
+      "Vidcore",
+      "VidNest",
+      "Cineverse",
+      "GD Mirror",
+      "VidOut",
     ]);
+    for (const slot of slots) {
+      expect(slot.enabled).toBe(true);
+      expect(isSlotConfigured(slot)).toBe(true);
+      expect(slot.configError).toBeUndefined();
+    }
+    expect(describePlaybackSlots()).toEqual({ configuredSlots: 14, enabledSlots: 14 });
   });
 
-  it("reads a configured slot and derives its media types from the templates", () => {
-    process.env.VIDEO_PROVIDER_2_NAME = "Example Provider";
-    process.env.VIDEO_PROVIDER_2_ENABLED = "true";
-    process.env.VIDEO_PROVIDER_2_PRIORITY = "5";
-    process.env.VIDEO_PROVIDER_2_MOVIE_URL = "https://example.test/m/{id}";
-    process.env.VIDEO_PROVIDER_2_REPORTS_FAILURE = "yes";
+  it("does not read the legacy numbered environment variables", () => {
+    process.env.VIDEO_PROVIDER_1_NAME = "From env";
+    process.env.VIDEO_PROVIDER_15_MOVIE_URL = "https://env.test/m/{id}";
+    try {
+      const slots = readProviderSlots();
+      expect(slots).toHaveLength(14);
+      expect(slots[0].displayName).toBe("Videasy");
+      expect(slots.some((s) => s.id === "provider-15")).toBe(false);
+    } finally {
+      delete process.env.VIDEO_PROVIDER_1_NAME;
+      delete process.env.VIDEO_PROVIDER_15_MOVIE_URL;
+    }
+  });
 
-    const slot = readProviderSlots()[1];
+  it("derives media types from the templates and reads capabilities", () => {
+    const slot = readProviderSlots([
+      entry({ reportsFailure: true, reportsProgress: true }),
+    ])[0];
     expect(slot.displayName).toBe("Example Provider");
     expect(slot.enabled).toBe(true);
-    expect(slot.priority).toBe(5);
+    expect(slot.priority).toBe(10);
     expect(slot.capabilities.supportedMediaTypes).toEqual(["movie"]);
     expect(slot.capabilities.canReportFailure).toBe(true);
-    expect(slot.capabilities.canReportProgress).toBe(false);
+    expect(slot.capabilities.canReportProgress).toBe(true);
     expect(templateFor(slot, "movie")).toBe("https://example.test/m/{id}");
     expect(templateFor(slot, "tv")).toBeNull();
     expect(slotUnavailableReason(slot, "movie")).toBeNull();
     // Movie-only configuration must not silently claim TV support.
     expect(slotUnavailableReason(slot, "tv")).toBe("No TV player URL set");
-    expect(describePlaybackSlots()).toEqual({ configuredSlots: 1, enabledSlots: 1 });
   });
 
-  it("treats a slot with a URL but no ENABLED as configured-but-disabled", () => {
-    process.env.VIDEO_PROVIDER_1_MOVIE_URL = "https://example.test/m/{id}";
-    const slot = readProviderSlots()[0];
+  it("treats an explicit enabled:false as configured-but-disabled", () => {
+    const slot = readProviderSlots([entry({ enabled: false })])[0];
     expect(isSlotConfigured(slot)).toBe(true);
     expect(slot.enabled).toBe(false);
     expect(slotUnavailableReason(slot, "movie")).toBe("Disabled");
-    expect(describePlaybackSlots()).toEqual({ configuredSlots: 1, enabledSlots: 0 });
   });
 
-  it("reports an enabled slot with no player URL instead of failing silently", () => {
-    process.env.VIDEO_PROVIDER_3_ENABLED = "1";
-    const slot = readProviderSlots()[2];
+  it("reports an enabled entry with no player URL instead of failing silently", () => {
+    const slot = readProviderSlots([
+      entry({ movieUrl: undefined, name: "Empty" }),
+    ])[0];
     expect(slotUnavailableReason(slot, "movie")).toBe("No movie player URL set");
   });
 
-  it("lets MEDIA_TYPES narrow what a configured slot serves", () => {
-    process.env.VIDEO_PROVIDER_4_ENABLED = "on";
-    process.env.VIDEO_PROVIDER_4_MOVIE_URL = "https://example.test/m/{id}";
-    process.env.VIDEO_PROVIDER_4_TV_URL = "https://example.test/t/{id}/{season}/{episode}";
-    process.env.VIDEO_PROVIDER_4_MEDIA_TYPES = "movie";
-    const slot = readProviderSlots()[3];
+  it("lets mediaTypes narrow what an entry serves", () => {
+    const slot = readProviderSlots([
+      entry({ tvUrl: "https://example.test/t/{id}/{season}/{episode}", mediaTypes: ["movie"] }),
+    ])[0];
     expect(slot.capabilities.supportedMediaTypes).toEqual(["movie"]);
     expect(slotUnavailableReason(slot, "tv")).toBe("Not configured for TV");
   });
 
   it("rejects a template it cannot frame safely, and says so", () => {
-    process.env.VIDEO_PROVIDER_5_ENABLED = "1";
-    process.env.VIDEO_PROVIDER_5_MOVIE_URL = "javascript:alert(1)";
-    const slot = readProviderSlots()[4];
+    const slot = readProviderSlots([entry({ movieUrl: "javascript:alert(1)" })])[0];
     expect(slot.movieUrlTemplate).toBeNull();
-    expect(slot.configError).toContain("MOVIE_URL");
+    expect(slot.configError).toContain("movieUrl");
     expect(slotUnavailableReason(slot, "movie")).toBe(slot.configError);
   });
 
-  it("ignores a blank or whitespace-only value", () => {
-    process.env.VIDEO_PROVIDER_1_ENABLED = "   ";
-    process.env.VIDEO_PROVIDER_1_MOVIE_URL = "";
-    const slot = readProviderSlots()[0];
-    expect(slot.enabled).toBe(false);
-    expect(isSlotConfigured(slot)).toBe(false);
+  it("ignores blank values", () => {
+    const slot = readProviderSlots([
+      entry({ name: "   ", movieUrl: "  " }),
+    ])[0];
+    expect(slot.displayName).toBe("Provider 1");
+    expect(slot.movieUrlTemplate).toBeNull();
+    expect(slot.enabled).toBe(true);
   });
 
-  it("falls back to the default priority for a non-numeric value", () => {
-    process.env.VIDEO_PROVIDER_2_PRIORITY = "soon";
-    expect(readProviderSlots()[1].priority).toBe(20);
+  it("falls back to slot order for a non-finite priority", () => {
+    const slot = readProviderSlots([
+      entry({ slot: 3, priority: Number.NaN }),
+    ])[0];
+    expect(slot.priority).toBe(30);
+  });
+
+  it("builds the postMessage origin allowlist from templates and redirects", () => {
+    const [slot] = readProviderSlots([
+      entry({
+        movieUrl: "https://vidfast.vc/movie/{id}",
+        postMessageOrigins: ["https://vidfast.pro"],
+      }),
+    ]);
+    expect(slot.messageOrigins).toEqual(
+      expect.arrayContaining([
+        "https://vidfast.vc",
+        "https://www.vidfast.vc",
+        "https://vidfast.pro",
+      ])
+    );
+  });
+
+  it("derives redirect origins for the shipped Videasy entry", () => {
+    const videasy = readProviderSlots().find((s) => s.id === "provider-1");
+    expect(videasy?.messageOrigins).toEqual(
+      expect.arrayContaining([
+        "https://vidy.st",
+        "https://www.vidy.st",
+        "https://videasy.to",
+      ])
+    );
   });
 });
 
@@ -524,81 +535,97 @@ describe("switchable candidates", () => {
 // ------------------------------ end-to-end plan -----------------------------
 
 describe("getPlaybackPlan", () => {
-  it("lists no providers at all when no slot is configured", async () => {
+  it("lists every movie-capable provider from the catalogue, built-in last", async () => {
     const plan = await getPlaybackPlan("movie", 603);
-    // Nothing to advertise: the selector is not rendered in this state.
-    expect(plan.providers).toEqual([]);
-    // …and playback still works, on the built-in surface.
-    expect(plan.candidates.map((c) => c.provider.id)).toEqual([BUILT_IN_PLAYER_ID]);
-    expect(selectInitialCandidate(plan.candidates, "movie")?.provider.id).toBe(
+    expect(plan.providers.map((p) => p.id)).toEqual([
+      "provider-5", // VidBolt      priority 10
+      "provider-7", // VidRift      20
+      "provider-2", // Filmu        30
+      "provider-1", // Videasy      40
+      "provider-3", // VidRock      50
+      "provider-4", // VidLink      60
+      "provider-6", // VsEmbed      80
+      "provider-9", // VidFast      90
+      "provider-10", // Vidcore     100
+      "provider-11", // VidNest    110
+      "provider-12", // Cineverse  120
+      "provider-13", // GD Mirror  130
+      "provider-14", // VidOut     140
+    ]);
+    // VidReal publishes no movie endpoint, so it must not appear at all.
+    expect(plan.providers.some((p) => p.id === "provider-8")).toBe(false);
+    expect(plan.providers.some((p) => p.isBuiltIn)).toBe(false);
+    // The built-in sample surface is a candidate, just never an advertised one.
+    expect(plan.candidates[plan.candidates.length - 1].provider.id).toBe(
       BUILT_IN_PLAYER_ID
     );
-  });
-
-  it("never lists the built-in surface as a provider", async () => {
-    process.env.VIDEO_PROVIDER_2_ENABLED = "1";
-    process.env.VIDEO_PROVIDER_2_MOVIE_URL = "https://example.test/m/{id}";
-
-    const plan = await getPlaybackPlan("movie", 603);
-    expect(plan.providers.map((p) => p.id)).toEqual(["provider-2"]);
-    expect(plan.providers.some((p) => p.isBuiltIn)).toBe(false);
-    // It is still a candidate, just not an advertised one.
-    expect(plan.candidates.some((c) => c.provider.id === BUILT_IN_PLAYER_ID)).toBe(
-      true
+    expect(selectInitialCandidate(plan.candidates, "movie")?.provider.id).toBe(
+      "provider-5"
     );
   });
 
-  it("puts a configured, enabled slot ahead of the built-in surface", async () => {
-    process.env.VIDEO_PROVIDER_3_NAME = "Example Provider";
-    process.env.VIDEO_PROVIDER_3_ENABLED = "1";
-    process.env.VIDEO_PROVIDER_3_MOVIE_URL = "https://example.test/m/{id}";
-
+  it("expands the default provider's movie template and carries its allowlist", async () => {
     const plan = await getPlaybackPlan("movie", 603);
-    expect(plan.providers[0].id).toBe("provider-3");
-    expect(plan.providers[0].displayName).toBe("Example Provider");
-    expect(plan.providers[0].surface).toBe("embed");
     const initial = selectInitialCandidate(plan.candidates, "movie");
-    expect(initial?.provider.id).toBe("provider-3");
+    expect(initial?.provider.id).toBe("provider-5");
     if (initial?.surface.kind !== "embed") throw new Error("expected an embed surface");
     expect(expandTemplate(initial.surface.urlTemplate, { id: 603 })).toBe(
-      "https://example.test/m/603"
+      "https://vidbolt.xyz/movie/603"
     );
+    expect(initial.surface.allowedOrigins).toContain("https://vidbolt.xyz");
   });
 
-  it("omits a slot that does not serve the media type, and still plays", async () => {
-    // provider-1 is movie-only; on a TV page it must not appear at all —
-    // the server selector lists only servers for the current media type.
-    process.env.VIDEO_PROVIDER_1_ENABLED = "1";
-    const plan = await getPlaybackPlan("tv", 1399, 1, 1);
-    expect(plan.providers.some((p) => p.id === "provider-1")).toBe(false);
-    expect(plan.candidates.some((c) => c.provider.id === "provider-1")).toBe(false);
-    // Playback still falls to the built-in surface.
-    expect(selectInitialCandidate(plan.candidates, "tv")?.provider.id).toBe(
-      BUILT_IN_PLAYER_ID
-    );
-  });
-
-  it("keeps an untouched slot out of the UI entirely", async () => {
-    const plan = await getPlaybackPlan("movie", 603);
-    expect(plan.providers.map((p) => p.id)).not.toContain("provider-5");
-  });
-
-  it("orders providers by priority for both media types", async () => {
-    process.env.VIDEO_PROVIDER_4_ENABLED = "1";
-    process.env.VIDEO_PROVIDER_4_PRIORITY = "1";
-    process.env.VIDEO_PROVIDER_4_TV_URL = "https://example.test/t/{id}/{season}/{episode}";
-    process.env.VIDEO_PROVIDER_2_ENABLED = "1";
-    process.env.VIDEO_PROVIDER_2_PRIORITY = "2";
-    process.env.VIDEO_PROVIDER_2_TV_URL = "https://example.test/x/{id}/{season}/{episode}";
-
+  it("lists all fourteen providers on a TV page and expands episode coordinates", async () => {
     const plan = await getPlaybackPlan("tv", 1399, 2, 5);
-    expect(plan.providers.map((p) => p.id)).toEqual(["provider-4", "provider-2"]);
-    const priorities = plan.candidates.map((c) => c.provider.priority);
-    expect([...priorities].sort((a, b) => a - b)).toEqual(priorities);
+    expect(plan.providers).toHaveLength(14);
+    expect(plan.providers.some((p) => p.id === "provider-8")).toBe(true);
 
-    // Those TV-only slots are omitted from a movie plan entirely.
-    const moviePlan = await getPlaybackPlan("movie", 603);
-    expect(moviePlan.providers.some((p) => p.id === "provider-4")).toBe(false);
-    expect(moviePlan.candidates.some((c) => c.provider.id === "provider-4")).toBe(false);
+    const videasy = plan.candidates.find((c) => c.provider.id === "provider-1");
+    if (videasy?.surface.kind !== "embed") throw new Error("expected an embed surface");
+    expect(
+      expandTemplate(videasy.surface.urlTemplate, { id: 1399, season: 2, episode: 5 })
+    ).toBe(
+      "https://vidy.st/tv/1399/2/5?autoplay=true&nextEpisode=true&autoplayNextEpisode=true&episodeSelector=true&overlay=true"
+    );
+  });
+
+  it("lists only anime-capable providers and gates TMDB-based ones", async () => {
+    const plan = await getPlaybackPlan("anime", 21, 1, 1, {
+      animeMovie: false,
+      animeTmdbId: null,
+    });
+    expect(plan.providers.map((p) => p.id)).toEqual([
+      "provider-5",
+      "provider-7",
+      "provider-2",
+      "provider-1",
+      "provider-4",
+      "provider-11",
+      "provider-12",
+      "provider-13",
+      "provider-14",
+    ]);
+    const cineverse = plan.providers.find((p) => p.id === "provider-12");
+    expect(cineverse?.available).toBe(false);
+    expect(cineverse?.unavailableReason).toMatch(/tmdb/i);
+    // Anime has no bundled sample surface.
+    expect(plan.candidates.every((c) => !c.provider.isBuiltIn)).toBe(true);
+  });
+
+  it("rides the movie endpoint for an anime film with a TMDB match", async () => {
+    const plan = await getPlaybackPlan("anime", 508883, 1, 1, {
+      animeMovie: true,
+      animeTmdbId: 508883,
+    });
+    const videasy = plan.candidates.find((c) => c.provider.id === "provider-1");
+    if (videasy?.surface.kind !== "embed") throw new Error("expected an embed surface");
+    expect(
+      expandTemplate(videasy.surface.urlTemplate, {
+        id: 508883,
+        tmdbId: 508883,
+        season: 1,
+        episode: 1,
+      })
+    ).toBe("https://vidy.st/movie/508883?autoplay=true&overlay=true");
   });
 });

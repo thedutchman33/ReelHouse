@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   buildCricketPlaybackPlan,
   CRICKET_EMBED_SANDBOX,
@@ -11,114 +11,105 @@ import { CRICKET_EMBED_PATH } from "@/lib/cricket-embed";
 import { getPlaybackServers } from "@/lib/providers";
 
 // ---------------------------------------------------------------------------
-// Cricket plan tests. The server list is environment-backed, so these cover
-// both the pure builder and the env reader. The important invariant: the
+// Cricket plan tests. The server list is a checked-in catalogue, so these cover
+// both the pure builder and the catalogue reader. The important invariant: the
 // iframe never points at a source page directly — every playable candidate is
 // the same-origin sanitizer, with the source URL encoded in its query.
 // ---------------------------------------------------------------------------
 
-const ENV_KEYS = [
-  "CRICKET_SERVER_1_NAME",
-  "CRICKET_SERVER_1_URL",
-  "CRICKET_SERVER_1_MEDIA_TYPES",
-  "CRICKET_SERVER_1_ENABLED",
-  "CRICKET_SERVER_1_PRIORITY",
-  "CRICKET_SERVER_2_NAME",
-  "CRICKET_SERVER_2_URL",
-  "CRICKET_SERVER_2_MEDIA_TYPES",
-  "CRICKET_SERVER_2_ENABLED",
-  "CRICKET_SERVER_3_NAME",
-  "CRICKET_SERVER_3_URL",
-  "CRICKET_SERVER_3_MEDIA_TYPES",
-  "CRICKET_SERVER_4_NAME",
-  "CRICKET_SERVER_4_URL",
-  "CRICKET_SERVER_4_MEDIA_TYPES",
-  "CRICKET_SERVER_5_NAME",
-  "CRICKET_SERVER_5_URL",
-  "CRICKET_SERVER_5_MEDIA_TYPES",
-  "CRICKET_SERVER_10_NAME",
-  "CRICKET_SERVER_10_URL",
-  "CRICKET_SERVER_10_MEDIA_TYPES",
-] as const;
-
-const saved = new Map<string, string | undefined>();
-
-afterEach(() => {
-  for (const key of ENV_KEYS) {
-    const value = saved.get(key);
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-    saved.delete(key);
-  }
-});
-
-function setEnv(key: (typeof ENV_KEYS)[number], value: string) {
-  if (!saved.has(key)) saved.set(key, process.env[key]);
-  process.env[key] = value;
-}
-
-describe("cricket server environment", () => {
-  it("reads configured slots and leaves untouched slots out", () => {
-    setEnv("CRICKET_SERVER_1_NAME", "Server 1");
-    setEnv("CRICKET_SERVER_1_URL", "https://newball.pages.dev/HIN");
-    setEnv("CRICKET_SERVER_1_MEDIA_TYPES", "cricket");
-    setEnv("CRICKET_SERVER_2_NAME", "Server 2");
-    setEnv("CRICKET_SERVER_2_URL", "https://newball.pages.dev/");
-    setEnv("CRICKET_SERVER_2_MEDIA_TYPES", "cricket");
-
+describe("cricket server catalogue", () => {
+  it("ships all ten servers, enabled, in priority order", () => {
     const servers = readCricketServers();
-    expect(servers.map((server) => server.id)).toEqual([
-      "cricket-1",
-      "cricket-2",
+    expect(servers).toHaveLength(10);
+    expect(servers.map((server) => server.id)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `cricket-${i + 1}`)
+    );
+    expect(servers.map((server) => server.name)).toEqual([
+      "Sony Liv - HIN",
+      "Sony Liv - ENG",
+      "Prime Hindi",
+      "Prime English",
+      "TNT Sports 2",
+      "Liv - ENG",
+      "Willow - ENG",
+      "Willow Sports",
+      "Trend48 - Sky Sports Cricket",
+      "Trend48 - Willow 2",
     ]);
-    expect(servers[0].url).toBe("https://newball.pages.dev/HIN");
-    expect(servers[0].priority).toBe(10);
+    expect(servers.map((server) => server.priority)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ]);
     expect(servers.every((server) => server.enabled !== false)).toBe(true);
   });
 
-  it("marks a slot whose MEDIA_TYPES excludes cricket as disabled", () => {
-    setEnv("CRICKET_SERVER_1_NAME", "Wrong type");
-    setEnv("CRICKET_SERVER_1_URL", "https://example.test/live");
-    setEnv("CRICKET_SERVER_1_MEDIA_TYPES", "movie");
+  it("does not read the legacy numbered environment variables", () => {
+    process.env.CRICKET_SERVER_1_NAME = "From env";
+    process.env.CRICKET_SERVER_11_URL = "https://env.test/live";
+    try {
+      const servers = readCricketServers();
+      expect(servers).toHaveLength(10);
+      expect(servers[0].name).toBe("Sony Liv - HIN");
+    } finally {
+      delete process.env.CRICKET_SERVER_1_NAME;
+      delete process.env.CRICKET_SERVER_11_URL;
+    }
+  });
 
-    const [server] = readCricketServers();
+  it("marks an entry whose mediaTypes excludes cricket as disabled", () => {
+    const [server] = readCricketServers([
+      {
+        id: "cricket-x",
+        name: "Wrong type",
+        url: "https://example.test/live",
+        priority: 10,
+        mediaTypes: ["movie"],
+      },
+    ]);
     expect(server.enabled).toBe(false);
     expect(server.note).toMatch(/cricket/i);
   });
 
   it("honours an explicit disable and priority", () => {
-    setEnv("CRICKET_SERVER_1_NAME", "Later");
-    setEnv("CRICKET_SERVER_1_URL", "https://example.test/live");
-    setEnv("CRICKET_SERVER_1_PRIORITY", "200");
-    setEnv("CRICKET_SERVER_2_NAME", "Off");
-    setEnv("CRICKET_SERVER_2_URL", "https://example.test/off");
-    setEnv("CRICKET_SERVER_2_ENABLED", "0");
-
-    const servers = readCricketServers();
+    const servers = readCricketServers([
+      {
+        id: "cricket-1",
+        name: "Later",
+        url: "https://example.test/live",
+        priority: 200,
+      },
+      {
+        id: "cricket-2",
+        name: "Off",
+        url: "https://example.test/off",
+        priority: 20,
+        enabled: false,
+      },
+    ]);
     expect(servers[0].priority).toBe(200);
     expect(servers[1].enabled).toBe(false);
   });
 
-  it("reads the tenth slot", () => {
-    setEnv("CRICKET_SERVER_10_NAME", "Ten");
-    setEnv("CRICKET_SERVER_10_URL", "https://example.test/ten");
-    setEnv("CRICKET_SERVER_10_MEDIA_TYPES", "cricket");
-
-    const servers = readCricketServers();
-    expect(servers.map((server) => server.id)).toEqual(["cricket-10"]);
-    expect(servers[0].url).toBe("https://example.test/ten");
+  it("omits an entry with no configuration at all", () => {
+    const servers = readCricketServers([
+      { id: "empty", name: "", url: "", priority: 10 },
+      { id: "cricket-1", name: "One", url: "https://example.test/1", priority: 20 },
+    ]);
+    expect(servers.map((server) => server.id)).toEqual(["cricket-1"]);
   });
 
   it("builds the allowlist from configured origins plus known nested players", () => {
-    setEnv("CRICKET_SERVER_1_NAME", "One");
-    setEnv("CRICKET_SERVER_1_URL", "https://newball.pages.dev/HIN");
-    setEnv("CRICKET_SERVER_2_NAME", "Two");
-    setEnv("CRICKET_SERVER_2_URL", "https://dekhobhai.pages.dev/HIN");
-
-    const origins = getCricketEmbedAllowlist();
+    const origins = getCricketEmbedAllowlist(
+      readCricketServers([
+        { id: "cricket-1", name: "One", url: "https://newball.pages.dev/HIN", priority: 10 },
+        { id: "cricket-2", name: "Two", url: "https://dekhobhai.pages.dev/HIN", priority: 20 },
+        { id: "cricket-3", name: "Unsafe", url: "javascript:alert(1)", priority: 30 },
+      ])
+    );
     for (const origin of CRICKET_NESTED_ORIGINS) {
       expect(origins.has(origin)).toBe(true);
     }
+    expect(origins.has("https://newball.pages.dev")).toBe(true);
+    expect(origins.has("javascript:alert(1)")).toBe(false);
   });
 });
 

@@ -102,7 +102,7 @@ Verified by symbol-reference counts across `src/` (definition-only = zero other 
 
 **Risks:** none, provided the reference count is re-run after deleting the two orphan screens (§1.1) — a symbol currently “used” only by dead code will then become dead too.
 
-**Do not delete these — they only look unused:** `nextF1Session` (used by `f1LiveWindow`), `bucketBySector`/`sampleAt` (used inside `f1-telemetry-math`), `supportsMediaType` (used by `playableCandidates`), `isSafeCricketSourceUrl`/`CRICKET_SERVER_SLOTS` (used inside `cricket-playback`), `pruneEndedAt` (used by storage helpers). They are over-exported, not dead; drop the `export` keyword only if you want to narrow the module API.
+**Do not delete these — they only look unused:** `nextF1Session` (used by `f1LiveWindow`), `bucketBySector`/`sampleAt` (used inside `f1-telemetry-math`), `supportsMediaType` (used by `playableCandidates`), `isSafeCricketSourceUrl` (used inside `cricket-playback`), `pruneEndedAt` (used by storage helpers). They are over-exported, not dead; drop the `export` keyword only if you want to narrow the module API.
 
 **Dev-only fixture, keep:** `EMBED_TEST_PATH` and `mockEmbedAdapter` in `src/lib/playback/adapters.ts` are the documented `public/media/mock-embed/player.html` test harness (`docs/video-provider-setup.md` §14). They are not production code paths, but they are intentional tooling; mark them `@dev` rather than deleting.
 

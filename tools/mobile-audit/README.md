@@ -30,18 +30,10 @@ node tools/mobile-audit/matrix.mjs http://127.0.0.1:3123 --row=Genre
 node tools/mobile-audit/matrix.mjs http://127.0.0.1:3125 --set=native
 ```
 
-To reach the native surface without editing `.env.local`, neutralise the slots in
-the server's **process environment** only — `@next/env` does not override a key
-that is already present:
-
-```bash
-for i in 1 2 3 4 5; do
-  export VIDEO_PROVIDER_${i}_ENABLED=0
-  export VIDEO_PROVIDER_${i}_MOVIE_URL=" "
-  export VIDEO_PROVIDER_${i}_TV_URL=" "
-done
-npx next start -p 3125
-```
+To reach the native surface, use `--set=native` as shown above. Providers are no
+longer environment-backed: the checked-in catalogue in
+`src/config/video-providers.ts` is the only source, so there is no env override to
+neutralise.
 
 Prefer `next start` over `next dev` for anything conclusive: the dev-tools
 indicator (`nextjs-portal`) is itself an overlay and will occlude a control in the

@@ -19,9 +19,8 @@ import { describePlaybackSlots } from "@/lib/playback/registry";
 //   • `server-only`: never bundled into client code.
 //   • Reports BOOLEANS ONLY — never a secret's value. Keys / passwords / tokens
 //     are reported as "set / not set"; their values are never returned or logged.
-//   • The gated video-provider seam is reported for presence/counts only — how
-//     many provider slots are configured or enabled, never a name, URL or
-//     template, and reading them here activates nothing.
+//   • The checked-in video provider catalogue is reported as counts only — how
+//     many entries are configured or enabled, never a name, URL or template.
 //
 // Why compose the existing helpers instead of re-reading process.env: each
 // feature already owns its config gate (tmdb.ts / opensubtitles.ts /
@@ -45,14 +44,14 @@ export interface ConfigStatus {
   /** Supabase auth + persistence is on (else anonymous / localStorage local mode). */
   supabase: boolean;
   /**
-   * The five configurable playback-provider slots — COUNTS ONLY. Never a provider
-   * name, URL or template: a slot's configuration is not a secret, but this
-   * report exists to say what is switched on, not to echo values.
+   * The checked-in video provider catalogue — COUNTS ONLY. Never a provider
+   * name, URL or template: this report exists to say what is switched on, not to
+   * echo the catalogue.
    */
   playback: {
-    /** How many of the five slots have any configuration at all (0–5). */
+    /** How many catalogue entries have any configuration at all. */
     configuredSlots: number;
-    /** How many of the five slots are enabled (0–5). */
+    /** How many catalogue entries are enabled. */
     enabledSlots: number;
   };
   /**
@@ -65,13 +64,6 @@ export interface ConfigStatus {
     supabaseServiceRoleKey: boolean;
     /** Shared metadata cache for scale-out (else the built-in Next.js Data Cache). */
     redisUrl: boolean;
-    /**
-     * Licensed playback-provider seam — DEFERRED and unused (playback stays
-     * authorized / Creative-Commons only). Presence is reported for the
-     * deployment checklist; nothing here reads or activates the provider.
-     */
-    videoProviderBase: boolean;
-    videoProviderKey: boolean;
   };
 }
 
@@ -89,8 +81,6 @@ export function getConfigStatus(): ConfigStatus {
     optionals: {
       supabaseServiceRoleKey: isSet(process.env.SUPABASE_SERVICE_ROLE_KEY),
       redisUrl: isSet(process.env.REDIS_URL),
-      videoProviderBase: isSet(process.env.VIDEO_PROVIDER_BASE),
-      videoProviderKey: isSet(process.env.VIDEO_PROVIDER_KEY),
     },
   };
 }

@@ -30,16 +30,14 @@ export function formatConfigSummary(status: ConfigStatus): string[] {
     row("subtitle download", onOff(status.subtitleDownload)),
     row("auth + persistence", status.supabase ? "Supabase" : "local (localStorage)"),
     row(
-      "provider slots",
-      `${status.playback.enabledSlots} of 5 enabled (${status.playback.configuredSlots} configured)`
+      "provider catalogue",
+      `${status.playback.enabledSlots} enabled (${status.playback.configuredSlots} configured)`
     ),
     row(
       "optional vars",
       [
         `service-role-key ${setState(status.optionals.supabaseServiceRoleKey)}`,
         `redis ${setState(status.optionals.redisUrl)}`,
-        `video-provider-base ${setState(status.optionals.videoProviderBase)}`,
-        `video-provider-key ${setState(status.optionals.videoProviderKey)}`,
       ].join(", ")
     ),
   ];

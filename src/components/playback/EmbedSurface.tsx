@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getMessageAdapter } from "@/lib/playback/adapters";
 import type { PlaybackSignal } from "@/lib/playback/adapters";
 import type { PlaybackFailure, ProviderDescriptor } from "@/lib/playback/types";
@@ -15,12 +15,19 @@ import { PlaybackLoading } from "./PlaybackStates";
 // and are deliberately not reproduced here.
 //
 // Everything Reelhouse learns from the provider arrives as a postMessage, and is
-// accepted only when it comes from THIS frame's window — one embed must not be
-// able to speak for another. Origin equality is deliberately not required:
-// providers redirect to sibling hosts (`vidfast.vc` → `vidfast.pro`) and post
-// from the redirect target. The payload is then translated by that provider's
-// adapter; a provider with no documented events has no adapter, so its messages
-// are ignored entirely rather than guessed at.
+// accepted only when BOTH checks pass:
+//
+//   1. it came from THIS frame's window — one embed must never be able to speak
+//      for another; and
+//   2. its origin is in the provider's allowlist (mirroring how 7reels pins its
+//      player hosts). The server derives that list from the provider's own
+//      templates plus documented redirect hosts, so a provider that redirects
+//      (`vidfast.vc` → `vidfast.pro`, `vidy.st` → `videasy.to`) keeps working
+//      while an unrelated origin cannot inject progress at all.
+//
+// The payload is then translated by that provider's adapter; a provider with no
+// documented events has no adapter, so its messages are ignored entirely rather
+// than guessed at.
 // ---------------------------------------------------------------------------
 
 /** How long to wait for the frame's document to load before calling it failed. */
@@ -32,6 +39,7 @@ export default function EmbedSurface({
   title,
   reloadKey = 0,
   sandbox,
+  allowedOrigins,
   mediaIds,
   mediaType,
   onReady,
@@ -54,6 +62,12 @@ export default function EmbedSurface({
    * top navigation, but a real origin so encrypted streams can use EME.
    */
   sandbox?: string;
+  /**
+   * Origins the frame may post from, supplied by the server-built plan. When
+   * omitted, only the loaded URL's own origin (or this page's origin, for a
+   * same-origin src) is accepted.
+   */
+  allowedOrigins?: string[];
   /** TMDB id(s) the frame addresses — lets a keyed message find its title. */
   mediaIds?: number[];
   /** The endpoint's media type (anime players use the TV endpoints). */
@@ -92,6 +106,26 @@ export default function EmbedSurface({
   };
 
   const providerId = provider.id;
+
+  // The origin allowlist for progress messages. The plan supplies the provider
+  // catalogue's hosts and documented redirect origins; the loaded URL's own
+  // origin and — for the same-origin cricket proxy or embed fixture — this
+  // page's origin are always included as well.
+  const allowedOriginSet = useMemo(() => {
+    const origins = new Set<string>(allowedOrigins ?? []);
+    if (typeof window !== "undefined") {
+      if (src.startsWith("/")) {
+        origins.add(window.location.origin);
+      } else {
+        try {
+          origins.add(new URL(src).origin);
+        } catch {
+          // A malformed src is reported by the frame's own load error.
+        }
+      }
+    }
+    return origins;
+  }, [allowedOrigins, src]);
 
   const markLoaded = useCallback(() => {
     loadedRef.current = true;
@@ -145,14 +179,14 @@ export default function EmbedSurface({
     if (!adapter) return; // No documented events → consume nothing.
 
     const onMessage = (event: MessageEvent) => {
-      // Pin every message to THIS frame's window. A provider routinely redirects
-      // to a sibling host (`vidfast.vc` → `vidfast.pro`, `vidy.st` → `videasy.to`)
-      // and posts from the redirect target, so origin equality would drop the
-      // very messages this surface exists for. The window identity is the
-      // stronger check: one embed can never speak for another, and an unrelated
-      // page/tab cannot speak for this frame at all.
+      // Pin every message to THIS frame's window: one embed can never speak for
+      // another, and an unrelated page/tab cannot speak for this frame at all.
       const frame = frameRef.current;
       if (!frame || event.source !== frame.contentWindow) return;
+      // …and pin the sender to the provider's allowlist. The window check alone
+      // would accept a provider that navigated its frame to any third-party page
+      // and then reported progress from it.
+      if (!allowedOriginSet.has(event.origin)) return;
       const signal = adapter(event.data, {
         mediaIds,
         mediaType,
@@ -163,7 +197,7 @@ export default function EmbedSurface({
 
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [providerId, src, mediaIds, mediaType, applySignal]);
+  }, [providerId, src, mediaIds, mediaType, applySignal, allowedOriginSet]);
 
   // A frame whose document never loads is a real failure; the manager still
   // decides whether that may switch providers automatically.

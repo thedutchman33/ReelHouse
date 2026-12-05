@@ -45,20 +45,24 @@ before the scheduled start through the session end). A Test keeps its `live`
 status overnight, so BCCI's `Stumps` status closes the button at the end of each
 day's play and reopens it when the feed reports the next day's play.
 
-Servers are environment-backed, up to ten slots:
+Servers are a checked-in catalogue, not environment variables:
 
-```sh
-CRICKET_SERVER_1_NAME=Server 1
-CRICKET_SERVER_1_URL=https://example.com/live
-CRICKET_SERVER_1_MEDIA_TYPES=cricket
+```ts
+// src/config/cricket-servers.ts
+{
+  id: "cricket-1",
+  name: "Sony Liv - HIN",
+  url: "https://example.com/live",
+  language: "Hindi",
+  priority: 1,
+}
 ```
 
-`NAME` and `URL` are the only required values. `MEDIA_TYPES` may be omitted or
-must include `cricket`; `ENABLED` defaults to on; `PRIORITY` is lower first.
-Without explicit priorities, Server 2 is preferred because it is the currently
-healthy source; the other slots remain visible for source-side recovery. A
-configured slot with a missing/unsafe URL stays visible in the panel but cannot
-be selected, so a typo is visible rather than silent.
+`id`, `name`, `url` and `priority` are required. `mediaTypes` may be omitted or
+must include `cricket`; `enabled: false` keeps a row visible but unselectable.
+Lower `priority` sorts first, so the list below is the picker order. A configured
+entry with a missing/unsafe URL stays visible in the panel but cannot be
+selected, so a typo is visible rather than silent.
 
 The watch page never frames a source directly. Each candidate is the same-origin
 `/api/cricket/embed?url=…`, which fetches only an allowlisted origin — the
@@ -102,10 +106,14 @@ response policy, which the iframe attribute cannot lift.
 current cache has no cricket category. Cricket is in the **Live TV** directory,
 which is a different surface: add a channel URL to a slot.
 
-```sh
-CRICKET_SERVER_9_NAME=Trend48 - Sky Sports Cricket
-CRICKET_SERVER_9_URL=https://trend48.st/live-tv?ch=skysportscricket-uk
-CRICKET_SERVER_9_MEDIA_TYPES=cricket
+```ts
+{
+  id: "cricket-9",
+  name: "Trend48 - Sky Sports Cricket",
+  url: "https://trend48.st/live-tv?ch=skysportscricket-uk",
+  language: "English",
+  priority: 9,
+},
 ```
 
 The route recognises that URL shape, follows the public iframe chain

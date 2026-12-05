@@ -15,8 +15,6 @@ const ALL_ON: ConfigStatus = {
   optionals: {
     supabaseServiceRoleKey: true,
     redisUrl: true,
-    videoProviderBase: true,
-    videoProviderKey: true,
   },
 };
 
@@ -29,8 +27,6 @@ const ALL_OFF: ConfigStatus = {
   optionals: {
     supabaseServiceRoleKey: false,
     redisUrl: false,
-    videoProviderBase: false,
-    videoProviderKey: false,
   },
 };
 
@@ -43,11 +39,10 @@ describe("formatConfigSummary", () => {
     expect(text).toContain("subtitle search   : on");
     expect(text).toContain("subtitle download : on");
     expect(text).toContain("Supabase");
-    expect(text).toContain("5 of 5 enabled (5 configured)");
+    expect(text).toContain("provider catalogue");
+    expect(text).toContain("5 enabled (5 configured)");
     expect(text).toContain("service-role-key set");
     expect(text).toContain("redis set");
-    expect(text).toContain("video-provider-base set");
-    expect(text).toContain("video-provider-key set");
   });
 
   it("reports the fallback for every feature when all gates are off", () => {
@@ -56,11 +51,9 @@ describe("formatConfigSummary", () => {
     expect(text).toContain("subtitle search   : off");
     expect(text).toContain("subtitle download : off");
     expect(text).toContain("local (localStorage)");
-    expect(text).toContain("0 of 5 enabled (0 configured)");
+    expect(text).toContain("0 enabled (0 configured)");
     expect(text).toContain("service-role-key not set");
     expect(text).toContain("redis not set");
-    expect(text).toContain("video-provider-base not set");
-    expect(text).toContain("video-provider-key not set");
   });
 
   it("reports each toggle independently (mixed state)", () => {
@@ -76,7 +69,7 @@ describe("formatConfigSummary", () => {
     // still off / fallback:
     expect(text).toContain("subtitle download : off");
     expect(text).toContain("local (localStorage)");
-    expect(text).toContain("1 of 5 enabled (2 configured)");
+    expect(text).toContain("1 enabled (2 configured)");
     expect(text).toContain("redis set");
     expect(text).toContain("service-role-key not set");
   });

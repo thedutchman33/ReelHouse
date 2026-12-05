@@ -1,5 +1,6 @@
 import "server-only";
 
+import { CRICKET_SERVERS, type CricketServerConfig } from "@/config/cricket-servers";
 import { cricketEmbedHref, isCricketSourceShape } from "@/lib/cricket-embed";
 import { orderProviders } from "@/lib/playback/manager";
 import type {
@@ -12,19 +13,21 @@ import type {
 // ---------------------------------------------------------------------------
 // Cricket playback plan.
 //
-// Cricket IS environment-backed, unlike F1: the sources are short-lived public
-// pages whose URLs change with the fixture, so the operator drops them into
-// .env.local. Up to ten slots are read:
+// The server list is a checked-in TypeScript catalogue
+// (src/config/cricket-servers.ts), the same design as the F1 list. It used to
+// be read from numbered CRICKET_SERVER_N_* environment variables; those cost
+// ten env bindings in a Cloudflare Workers deployment for public page URLs, so
+// they have been replaced by the catalogue. Each entry carries:
 //
-//   CRICKET_SERVER_N_NAME          display name           (default "Cricket Server N")
-//   CRICKET_SERVER_N_URL           absolute https:// URL
-//   CRICKET_SERVER_N_MEDIA_TYPES   optional; must include "cricket"
-//   CRICKET_SERVER_N_ENABLED       optional; default ON (unlike VIDEO_PROVIDER_*)
-//   CRICKET_SERVER_N_PRIORITY      optional; default N*10, lower first
+//   id, name, url            selection identity and display name
+//   priority                 lower first; first enabled is the default
+//   enabled                  false keeps it visible but unselectable
+//   mediaTypes               guard; must include "cricket"
+//   language                 operator-facing note about the feed's audio
 //
-// A slot the operator has started configuring stays in `providers` even when it
-// cannot play, so a typo is visible in the Servers panel instead of silently
-// disappearing. Only a safe, enabled URL becomes a candidate.
+// An entry that cannot play stays in `providers` so a typo is visible in the
+// Servers panel instead of silently disappearing. Only a safe, enabled URL
+// becomes a candidate.
 //
 // The candidate URL is NEVER the source URL itself. It is the same-origin
 // sanitizer route (src/app/api/cricket/embed/route.ts), which fetches the page
@@ -33,9 +36,7 @@ import type {
 // for browsers with a userscript installed.
 // ---------------------------------------------------------------------------
 
-/** This module owns the ten cricket slots; keep the count explicit. */
-export const CRICKET_SERVER_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-export type CricketServerSlot = (typeof CRICKET_SERVER_SLOTS)[number];
+export type { CricketServerConfig };
 
 /**
  * Origins the configured pages embed in turn. dekhobhai/HIN wraps
@@ -75,47 +76,13 @@ const CRICKET_CAPABILITIES: ProviderCapabilities = {
   supportedMediaTypes: ["cricket"],
 };
 
-export interface CricketServerConfig {
-  /** Stable selection id — never reused for a different service. */
-  id: string;
-  /** Name shown in the Servers panel. */
-  name: string;
-  /** Source page URL (absolute https://). Empty when the slot is incomplete. */
-  url: string;
-  /** Lower sorts first; the first enabled entry is the default server. */
-  priority: number;
-  /** Omitted means enabled. */
-  enabled?: boolean;
-  /** Why a disabled/incomplete entry cannot be selected. */
-  note?: string;
-}
-
-function readVar(
-  slot: CricketServerSlot,
-  key: string
-): string | undefined {
-  const value = process.env[`CRICKET_SERVER_${slot}_${key}`];
+function text(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed ? trimmed : undefined;
 }
 
-function parsePriority(value: string | undefined, fallback: number): number {
-  if (!value) return fallback;
-  const n = Number.parseInt(value, 10);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-function parseEnabled(value: string | undefined): boolean {
-  // A cricket slot is on by default: the operator supplying a URL is the
-  // intent. VIDEO_PROVIDER_* defaults OFF because those are an optional seam.
-  if (!value) return true;
-  return ["1", "true", "yes", "on"].includes(value.toLowerCase());
-}
-
-function mediaTypes(value: string | undefined): string[] | null {
-  if (!value) return null;
-  return value
-    .split(/[,\s]+/)
+function mediaTypes(value: readonly string[] | undefined): string[] {
+  return (value ?? [])
     .map((part) => part.trim().toLowerCase())
     .filter(Boolean);
 }
@@ -142,39 +109,43 @@ export function isSafeCricketSourceUrl(
   );
 }
 
-/** Read the configured slots. Slots with no configuration at all are omitted. */
-export function readCricketServers(): CricketServerConfig[] {
+/**
+ * Normalize the catalogue into the rows the Servers picker consumes. Entries
+ * with no configuration at all are omitted. `configs` is injectable for tests;
+ * production always reads the checked-in catalogue.
+ */
+export function readCricketServers(
+  configs: readonly CricketServerConfig[] = CRICKET_SERVERS
+): CricketServerConfig[] {
   const servers: CricketServerConfig[] = [];
 
-  for (const slot of CRICKET_SERVER_SLOTS) {
-    const name = readVar(slot, "NAME");
-    const url = readVar(slot, "URL");
-    const types = readVar(slot, "MEDIA_TYPES");
+  configs.forEach((config, index) => {
+    const name = text(config.name);
+    const url = text(config.url);
+    const declaredTypes = mediaTypes(config.mediaTypes);
 
-    // An untouched slot is not a broken slot — leave it out of the panel.
-    if (!name && !url && !types) continue;
+    // An untouched entry is not a broken one — leave it out of the panel.
+    if (!name && !url && declaredTypes.length === 0) return;
 
-    const enabled = parseEnabled(readVar(slot, "ENABLED"));
-    const declaredTypes = mediaTypes(types);
-    const servesCricket = !declaredTypes || declaredTypes.includes("cricket");
+    const servesCricket =
+      declaredTypes.length === 0 || declaredTypes.includes("cricket");
+    const enabled = config.enabled !== false;
+    const priority = Number.isFinite(config.priority)
+      ? config.priority
+      : (index + 1) * 10;
+    const note = servesCricket
+      ? text(config.note)
+      : text(config.note) ?? "mediaTypes does not list cricket";
 
     servers.push({
-      id: `cricket-${slot}`,
-      name: name ?? `Cricket Server ${slot}`,
+      id: config.id,
+      name: name ?? `Cricket Server ${index + 1}`,
       url: url ?? "",
-      // Slot 2 is the currently healthy Star Sports source; keep it as the
-      // default when the operator has not supplied explicit priorities. The
-      // other slots remain visible and selectable for source-side recovery.
-      priority: parsePriority(
-        readVar(slot, "PRIORITY"),
-        slot === 2 ? 5 : slot * 10
-      ),
+      priority,
       ...(enabled && servesCricket ? {} : { enabled: false }),
-      ...(servesCricket
-        ? {}
-        : { note: "MEDIA_TYPES does not list cricket" }),
+      ...(note ? { note } : {}),
     });
-  }
+  });
 
   return servers;
 }
@@ -242,11 +213,14 @@ export function getCricketPlaybackPlan(): PlaybackPlan {
 /**
  * Origins /api/cricket/embed may fetch: every safe configured server, plus the
  * known nested player origins. Anything else is rejected by the route.
+ * `servers` is injectable for tests; production reads the catalogue.
  */
-export function getCricketEmbedAllowlist(): Set<string> {
+export function getCricketEmbedAllowlist(
+  servers: readonly CricketServerConfig[] = readCricketServers()
+): Set<string> {
   const origins = new Set<string>(CRICKET_NESTED_ORIGINS);
 
-  for (const server of readCricketServers()) {
+  for (const server of servers) {
     if (!isSafeCricketSourceUrl(server.url)) continue;
     try {
       origins.add(new URL(server.url).origin);

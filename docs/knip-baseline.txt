@@ -34,7 +34,6 @@ formatSessionDayMonth      function  src/components/f1/timezone.tsx:54:17
 formatSessionDayRange      function  src/components/f1/timezone.tsx:61:17               
 COMPOUND_DOT                         src/components/f1/tyre.tsx:5:14                    
 DEFAULT_APPEARANCE                   src/components/player/SubtitleAppearance.tsx:207:10
-CRICKET_SERVER_SLOTS                 src/lib/cricket-playback.ts:37:14                  
 isSafeCricketSourceUrl     function  src/lib/cricket-playback.ts:120:17                 
 INTERNATIONAL_FORMATS                src/lib/cricket/player-stats-summary.ts:49:14      
 seasonSeries               function  src/lib/cricket/player-stats-summary.ts:162:17     
