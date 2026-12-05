@@ -205,6 +205,11 @@ const nextConfig = {
       "/logo-cricket.png",
       "/logo-games.png",
       "/favicon.png",
+      "/favicon-32.png",
+      "/favicon-180.png",
+      "/favicon.ico",
+      "/icon-192.png",
+      "/icon-512.png",
     ].map((source) => ({ source, headers: [brandAssetCache] }));
     return [
       { source: "/:path*", headers: securityHeaders },

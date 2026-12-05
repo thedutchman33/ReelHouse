@@ -63,10 +63,17 @@ export const metadata: Metadata = {
   description:
     "Reelhouse is a cinematic streaming discovery experience — trending films and series, live Formula 1 and cricket, and a browser games directory. Search, dive into rich detail pages, and build your watchlist.",
   applicationName: "Reelhouse",
-  // Tab logo: the operator's favicon, served from public/ exactly as provided.
+  // Square icons only: browsers drop tab icons whose aspect ratio is not 1:1,
+  // and legacy clients still ask for /favicon.ico directly.
   icons: {
-    icon: "/favicon.png",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/favicon.png", type: "image/png", sizes: "256x256" },
+    ],
+    apple: { url: "/favicon-180.png", sizes: "180x180" },
   },
+  manifest: "/site.webmanifest",
   openGraph: {
     title: "Reelhouse — Movies, TV, Formula 1, Cricket & Games",
     description:
