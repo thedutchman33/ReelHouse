@@ -20,7 +20,8 @@ export async function GET() {
   const now = Date.now();
   const [schedule, cricket] = await Promise.allSettled([
     getF1Schedule(),
-    getCricketDashboard("men"),
+    // The badge only needs fixtures/results; skip the 100-player directory.
+    getCricketDashboard("men", { includePlayers: false }),
   ]);
 
   const feed: LiveFeed = {

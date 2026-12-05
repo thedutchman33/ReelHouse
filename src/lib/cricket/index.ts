@@ -44,15 +44,19 @@ function dedupe(matches: CricketMatch[]): CricketMatch[] {
  * tour can cross New Year; results are the latest page of the current season.
  * A failed source only empties its own section.
  */
-export async function getCricketDashboard(gender: Gender): Promise<CricketDashboardData> {
+export async function getCricketDashboard(
+  gender: Gender,
+  options: { includePlayers?: boolean } = {}
+): Promise<CricketDashboardData> {
   const now = new Date();
   const season = now.getUTCFullYear();
+  const includePlayers = options.includePlayers !== false;
   const [currentFixtures, nextFixtures, results, live, players] = await Promise.allSettled([
     fetchBcciMatches(gender, "fixtures", season),
     fetchBcciMatches(gender, "fixtures", season + 1),
     fetchBcciMatches(gender, "results", season),
     fetchBcciLive(),
-    fetchBcciPlayers(gender),
+    includePlayers ? fetchBcciPlayers(gender) : Promise.resolve([]),
   ]);
 
   const liveMatches = fulfilled(live) ?? [];
@@ -102,7 +106,7 @@ export async function getCricketDashboard(gender: Gender): Promise<CricketDashbo
     }
   }
 
-  const roster = sortPlayers(fulfilled(players) ?? []);
+  const roster = includePlayers ? sortPlayers(fulfilled(players) ?? []) : [];
 
   return {
     gender,

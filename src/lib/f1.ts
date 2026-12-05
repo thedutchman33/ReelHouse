@@ -1,5 +1,7 @@
 import "server-only";
 import { getRawCircuitFrame } from "@/lib/circuit";
+import { F1_SCHEDULE_2026_GZ } from "@/data/f1-schedule-2026";
+import { gunzipJson } from "@/lib/gzip-json";
 
 // ---------------------------------------------------------------------------
 // Formula 1 data (OpenF1 — free, keyless, the community's live-timing API).
@@ -125,7 +127,10 @@ export async function getF1Schedule(year = new Date().getUTCFullYear()): Promise
     of1<F1Meeting[]>(`/meetings?year=${year}`, 60 * 5),
     of1<F1Session[]>(`/sessions?year=${year}`, 60 * 5),
   ]);
-  if (!meetings?.length || !sessions?.length) return getF1ApiSchedule(year);
+  if (!meetings?.length || !sessions?.length) {
+    const snapshot = await snapshotSchedule(year);
+    return snapshot ?? getF1ApiSchedule(year);
+  }
 
   const now = Date.now();
   const rounds: F1Round[] = [];
@@ -224,6 +229,41 @@ function sessionEnd(session: F1Session): number {
   // OpenF1 reports real ends; f1api.dev does not. Three hours mirrors the
   // client's own fallback, so a session is not marked done the moment it starts.
   return Number.isFinite(end) ? end : start + 3 * 3600_000;
+}
+
+/**
+ * A complete OpenF1 calendar captured from production (all meeting imagery,
+ * circuit links, real keys and session ends). It is only used while OpenF1
+ * refuses keyless traffic during a live session; the fields are the ones the
+ * F1 page renders, so the fallback keeps the same UI. Refresh it with:
+ *   curl -s https://reelhouse.me/api/f1/schedule -o src/data/f1-schedule-2026.json
+ */
+let snapshotRequest: Promise<F1Schedule | null> | null = null;
+
+/** Lazy gzip decode; only paid when OpenF1 refuses keyless traffic. */
+function loadSnapshot(): Promise<F1Schedule | null> {
+  snapshotRequest ??= gunzipJson<F1Schedule>(F1_SCHEDULE_2026_GZ).catch(() => null);
+  return snapshotRequest;
+}
+
+async function snapshotSchedule(year: number): Promise<F1Schedule | null> {
+  const current = await loadSnapshot();
+  if (!current || current.year !== year || !current.rounds?.length) return null;
+  const now = Date.now();
+  const nextSession =
+    current.rounds
+      .flatMap((round) => round.sessions)
+      .filter((session) => sessionEnd(session) >= now)
+      .sort((a, b) => Date.parse(a.date_start) - Date.parse(b.date_start))[0] ?? null;
+  return {
+    ...current,
+    nowUtc: new Date(now).toISOString(),
+    nextRoundIndex: Math.max(
+      0,
+      current.rounds.findIndex((round) => sessionEnd(round.race) >= now)
+    ),
+    nextSession,
+  };
 }
 
 /** Calendar fallback for OpenF1's live-session lockout. Real times, no synthetic data. */

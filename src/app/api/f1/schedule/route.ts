@@ -16,7 +16,11 @@ export async function GET(request: Request) {
       { status: 502 }
     );
   }
+  // The calendar only changes between rounds, so keep it at the edge for five
+  // minutes and allow a day of stale serving. During OpenF1's live-session
+  // lockout the fallback is therefore computed once per edge location, not on
+  // every cold visit.
   return NextResponse.json(schedule, {
-    headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" },
+    headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400" },
   });
 }

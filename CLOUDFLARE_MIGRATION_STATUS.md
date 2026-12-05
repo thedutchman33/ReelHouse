@@ -40,7 +40,8 @@ succeeded on retry; no config change was needed.
 | --- | --- |
 | Live catalogue (real TMDB) | `/api/home/hero` = The Man with the Bag / Clayface / Whalefall (not sample data), 12 separate row endpoints; `/api/media/movie/603` = The Matrix; `/api/media/tv/1399` = Game of Thrones, 8 seasons |
 | Home page | All 12 rows render on the deployed SPA (Trending, Top 10, India, Bollywood, Doomsday, Anime, New, Acclaimed, Editor's, Sci-Fi, Action, Comedy); hero artwork fills in per slide |
-| F1 page | `/api/f1/schedule` 200 with 23 real 2026 rounds and the Abu Dhabi weekend; `/f1` desktop render verified (no offline card) |
+| F1 page | `/api/f1/schedule` 200 with the full OpenF1 2026 calendar (23 rounds, 2 test weekends, real meeting/session keys); `/f1` hero, circuit map, weekend strip, season calendar and Championship Standings verified |
+| Session timing panels | Classification/telemetry still return 502 while OpenF1 blocks keyless traffic, exactly as production's fresh API does during a live session; an OpenF1 sponsor token (`OPENF1_API_KEY`) is the only way to restore them mid-session |
 | Cricket page | `/api/cricket?gender=men` 19 fixtures / 59 results / 100 players; `/api/cricket/rankings` 3 tables; `/cricket` desktop render verified |
 | Document titles | Home, static routes and data routes set the production strings, including on client-side navigation (`TV Shows \| REELHOUSE`, `The Matrix Watch \| REELHOUSE`) |
 | Search / browse / season | `/api/search?q=matrix&type=movie` 20 results; `/api/browse?type=movie` 159 items; `/api/seasons/1399/1` episodes |
@@ -150,10 +151,15 @@ to the loaded URL's own origin, which is what the client adds automatically.
    cricket providers with no change on Vercel.
 5. **OpenF1 blocks every keyless request while any session is live** (historical
    data included), which is exactly when `/f1` is opened. `/api/f1/schedule` now
-   falls back to f1api.dev's real weekend session times; the OpenF1 path remains
-   primary and honours an optional `OPENF1_API_KEY` bearer token. The fallback's
-   synthetic session/meeting keys mean telemetry for those sessions needs OpenF1
-   to answer again.
+   falls back to a complete OpenF1 calendar snapshot (all imagery, circuit links,
+   real keys and session ends), stored gzip+base64 in
+   `src/data/f1-schedule-2026.ts` and parsed only when needed. This keeps the
+   hero, map and every schedule section identical to production. Other years
+   still use f1api.dev's weekend times. An optional `OPENF1_API_KEY` bearer token
+   is honoured when present.
+6. **Jolpica rate-limits Cloudflare's shared egress** (429), while Vercel's cache
+   keeps production answering. `/api/f1/standings` falls back to a compressed
+   2026 standings snapshot (`src/data/f1-standings-2026.ts`), so the tab renders.
 
 The local TMDB failure was **network/DNS, not the application**: `curl` to
 `api.themoviedb.org` timed out, public DNS returned Fastly IPs, and a direct
@@ -180,16 +186,19 @@ updated 2026-10-29); waiting on I/O does not count.
 | `/api/home/hero-art/:type/:id` | 2–4 ms | one slide's logo + certification |
 | `/api/home/rows/*` (10 rows) | 1–7 ms | cold miss, one TMDB call each |
 | `/api/home/rows/doomsday` | **11 ms** | per-id MCU details; one over the limit |
-| `/api/f1/schedule` | **16 ms** | fallback calendar mapping (OpenF1 blocked) |
-| `/api/live` | **21 ms** | live-stamp fan-out |
+| `/api/f1/schedule` (warm isolate) | 2–5 ms | compressed snapshot already parsed |
+| `/api/f1/schedule` (fresh isolate) | **5–30 ms** | gzip decode + 73 KB JSON parse; edge-cached 5 min, stale 24 h |
+| `/api/live` | **18–33 ms** | F1 schedule + cricket dashboard (players skipped) |
+| `/api/f1/standings` | 9–59 ms | Jolpica 429 path plus snapshot decode on a cold isolate |
 
-**Conclusion:** the old `/api/home` cold miss (31–64 ms) is gone. Every home
-invocation is now 7 ms or less except `rows/doomsday` at 11 ms, which is one
-millisecond over the Free budget. `/api/f1/schedule` (16 ms) and `/api/live`
-(21 ms) are still over on cold misses; they are separate from the home split and
-need their own reduction before claiming a blanket Free CPU fit. Cloudflare's
-documented "built-in flexibility" has so far let these complete without `1102`,
-but that is not a guarantee.
+**Conclusion:** the old `/api/home` cold miss (31–64 ms) is gone; the worst home
+row is 11 ms (`doomsday`). `/api/f1/schedule` is 2–5 ms once an isolate has
+parsed the snapshot, but a fresh isolate still pays 5–30 ms. `/api/live` remains
+18–33 ms, and standings can reach 59 ms on the first Jolpica failure. **Do not
+claim every Workers Free invocation is under 10 ms.** Cloudflare's documented
+"built-in flexibility" has so far let these finish without `1102`, but that is
+not a guarantee. Caching the schedule response at the edge (`s-maxage=300`,
+`stale-while-revalidate=86400`) keeps the common path off the Worker entirely.
 
 Memory (128 MB limit) and subrequest counts are **not exposed** by `wrangler
 tail`; they were not measured. The home fan-out is bounded to 4 concurrent TMDB
@@ -198,16 +207,20 @@ connections and stays well under the 50-subrequest Free cap by construction.
 ## Not done / blockers
 
 1. **Remaining cold-miss CPU** — `rows/doomsday` (11 ms), `/api/f1/schedule`
-   (16 ms) and `/api/live` (21 ms) are still above 10 ms. See the table above.
-2. **Signed-in auth E2E** — `scripts/e2e-auth.mjs` now covers password login, a
+   fresh isolates (5–30 ms), `/api/live` (18–33 ms) and the first standings 429
+   path (up to 59 ms) are still above 10 ms. See the table above.
+2. **OpenF1 session timing/telemetry** — no keyless path exists during a live
+   session; supply `OPENF1_API_KEY` to restore Classification, telemetry and
+   driver analytics while a session is running.
+3. **Signed-in auth E2E** — `scripts/e2e-auth.mjs` now covers password login, a
    wrong-password rejection, access-token identity, refresh-token exchange, anon
    RLS denial (read + write) and a My List insert/read/delete round trip. It
    **skips with exit 2** because no dedicated test account was supplied. Run it
    with `E2E_SUPABASE_EMAIL` / `E2E_SUPABASE_PASSWORD`; cross-user isolation still
    needs a second account.
-3. **Provider iframe playback** — the players return a blocked/403 document in
+4. **Provider iframe playback** — the players return a blocked/403 document in
    this environment, on production too; stream playback itself is unverified.
-4. **Memory and subrequest counts** — not exposed by the available tooling.
+5. **Memory and subrequest counts** — not exposed by the available tooling.
 
 ## Commands
 
