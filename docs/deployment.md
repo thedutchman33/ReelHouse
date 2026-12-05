@@ -205,7 +205,7 @@ from Workers static assets and only executes code for `/api/*` and `/auth/*`.
 | --- | --- |
 | Cloudflare account | `760f3dae77a7a0bca78ddbde6526ce0d` (the `reelhouse69@gmail.com` account — not the older one) |
 | Worker | `reelhouse` |
-| Production origin | `https://reelhouse.me` (`www` serves the same Worker) |
+| Production origin | `https://reelhouse.me` (`www` is a second custom domain on the same Worker) |
 | Fallback origin | `https://reelhouse.reelhouse69.workers.dev` |
 | Config | `wrangler.jsonc` — `SITE_URL`, `ANILIST_RELAY_URL` vars, assets, routes |
 
@@ -242,22 +242,26 @@ curl -o /dev/null -w '%{http_code}\n' https://reelhouse.me/movie/603   # 200 (SP
 curl -sI https://reelhouse.me/ | grep -i '^server'                     # Server: cloudflare
 ```
 
-### Routing: why `routes`, not `custom_domain`
+### Custom domains, and the route workaround that came first
 
-`wrangler.jsonc` attaches the apex and `www` with `pattern` + `zone_name`. The
-zone still carries the A/CNAME records left by the Vercel deployment
-(`216.198.79.1`, `759a051d8887a55c.vercel-dns-017.com`), and `custom_domain: true`
-refuses hostnames like that:
+`wrangler.jsonc` attaches `reelhouse.me` and `www.reelhouse.me` as Worker
+**custom domains**, so Cloudflare owns their DNS records and the edge
+certificate and no stale origin can answer for them.
+
+During the cutover this failed, because the zone still held the A/CNAME records
+from the Vercel deployment (`216.198.79.1`,
+`759a051d8887a55c.vercel-dns-017.com`):
 
 ```
 code: 100117  Hostname 'reelhouse.me' already has externally managed DNS records
 ```
 
-A route overrides those records **only while they stay proxied** (orange cloud) in
-Cloudflare DNS. A DNS-only record sends visitors straight to the old origin and
-the Worker never runs — the symptom is `Server: Vercel` on `reelhouse.me` while
-the Workers URL works fine. Once the old records are deleted, `custom_domain: true`
-can replace the routes with no change in behavior.
+Worker **routes** (`pattern` + `zone_name`) were the interim fix: a route
+overrides an existing record without deleting it, but **only while that record
+stays proxied** (orange cloud) in Cloudflare DNS. With a DNS-only record, traffic
+reaches the old origin directly and the Worker never runs — the symptom is
+`Server: Vercel` on the domain while the Workers URL still works. Routes were
+retired once the stale records were gone.
 
 `workers_dev: true` is deliberate: Wrangler sets `workers_dev` to false on every
 deploy whose config does not mention it, and that silently takes the fallback URL
