@@ -9,6 +9,13 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build:web": "vite build --config web/vite.config.ts",
+    "build:worker": "node scripts/build-worker.mjs",
+    "build:cf": "npm run build:worker && npm run build:web",
+    "dev:cf": "npm run build:worker && wrangler dev",
+    "deploy:cf": "npm run build:cf && wrangler deploy",
+    "typecheck:cf": "tsc -p tsconfig.cf.json --noEmit",
     "knip": "knip",
     "test:watch": "vitest"
   },
@@ -26,6 +33,7 @@
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.4",
     "autoprefixer": "10.4.20",
+    "esbuild": "^0.25.10",
     "jsdom": "30.0.1",
     "knip": "^6.43.0",
     "postcss": "8.5.26",
@@ -33,7 +41,8 @@
     "typescript": "5.5.4",
     "vite": "6.4.3",
     "vite-tsconfig-paths": "6.1.1",
-    "vitest": "3.2.7"
+    "vitest": "3.2.7",
+    "wrangler": "^4.42.0"
   },
   "overrides": {
     "postcss": "8.5.26"

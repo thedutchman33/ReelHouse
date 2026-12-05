@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "allowJs": true,
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "next/link": ["./web/src/shims/link.tsx"],
+      "next/navigation": ["./web/src/shims/navigation.ts"],
+      "next/image": ["./web/src/shims/image.tsx"],
+      "next/font/google": ["./web/src/shims/font.ts"],
+      "next/font/local": ["./web/src/shims/font.ts"],
+      "next/server": ["./worker/shims/next-server.ts"],
+      "next/headers": ["./worker/shims/next-headers.ts"],
+      "next/cache": ["./worker/shims/next-cache.ts"],
+      "server-only": ["./worker/shims/server-only.ts"]
+    }
+  },
+  "include": [
+    "worker/**/*.ts",
+    "web/src/**/*.ts",
+    "web/src/**/*.tsx",
+    "worker-dist/**/*.d.ts"
+  ],
+  "exclude": ["node_modules", "web-dist"]
+}

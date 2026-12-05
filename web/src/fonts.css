@@ -1,0 +1,51 @@
+/* ---------------------------------------------------------------------------
+   Fonts.
+   Inter and Bebas Neue come from Google Fonts (the same two faces next/font/google
+   was fetching and self-hosting). The Formula 1 and India cricket families are
+   resolved from the project's own src/app/fonts directory, so Vite fingerprints
+   and serves the exact files the Next build used.
+--------------------------------------------------------------------------- */
+
+/* Formula 1 — /f1 page only (scoped by .f1-root). */
+@font-face {
+  font-family: "Formula1";
+  src: url("../../src/app/fonts/Formula1-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Formula1";
+  src: url("../../src/app/fonts/Formula1-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Formula1";
+  src: url("../../src/app/fonts/Formula1-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Formula1";
+  src: url("../../src/app/fonts/Formula1-Black.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* India 2023 Bold — /cricket page headings. */
+@font-face {
+  font-family: "India2023";
+  src: url("../../src/app/fonts/India2023-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-f1: "Formula1";
+  --font-cricket: "India2023";
+}

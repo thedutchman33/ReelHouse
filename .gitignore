@@ -8,6 +8,12 @@
 /.next/
 /out/
 
+# Cloudflare Workers build outputs and local state (generated)
+/worker-dist/
+/web-dist/
+/.wrangler/
+.dev.vars
+
 # production
 /build
 

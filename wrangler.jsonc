@@ -1,0 +1,35 @@
+{
+  // ReelHouse on Cloudflare Workers (Free plan).
+  //
+  // Two shipping units:
+  //   web-dist/    the Vite-built SPA (HTML/CSS/JS/brand art). Served by the
+  //                Workers static-assets layer: free, unlimited, edge-cached,
+  //                and never billed as Worker invocations.
+  //   worker-dist/ the API Worker. Only /api/* and /auth/* reach it.
+  //
+  // `not_found_handling: single-page-application` is what makes client routes
+  // work on a hard refresh (/movie/603, /watch/tv/1399?season=2): any path that
+  // is not a real file returns index.html and the client router takes over.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "reelhouse",
+  "main": "worker-dist/index.js",
+  "compatibility_date": "2025-10-01",
+  // nodejs_compat gives the Worker a `process.env` populated from vars/secrets,
+  // which is what the existing src/lib data modules read. It also provides
+  // Buffer/AsyncLocalStorage stubs. It does NOT make child_process or a real
+  // filesystem work — those paths were removed (see worker/README.md).
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./web-dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/auth/*"]
+  },
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    // Non-secret defaults. Secrets are set with `wrangler secret put`.
+    "SITE_URL": "https://reelhouse.me"
+  }
+}
