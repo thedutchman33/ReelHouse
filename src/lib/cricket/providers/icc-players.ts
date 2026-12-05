@@ -72,7 +72,6 @@ async function fetchPage(page: number): Promise<IccPlayerPage> {
     page_size: String(PAGE_SIZE),
   });
   const response = await fetch(`${DIRECTORY_URL}?${query.toString()}`, {
-    cache: "force-cache",
     next: { revalidate: REVALIDATE_SECONDS },
     headers: {
       Accept: "application/json",

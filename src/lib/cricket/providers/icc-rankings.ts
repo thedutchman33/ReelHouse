@@ -106,7 +106,6 @@ export async function iccPlayerImageExists(imageUrl: string | null): Promise<boo
   try {
     const response = await fetch(imageUrl.replace(marker, "/image/upload/"), {
       method: "HEAD",
-      cache: "force-cache",
       next: { revalidate: REVALIDATE_SECONDS },
       signal: AbortSignal.timeout(10_000),
     });
@@ -298,7 +297,6 @@ export async function fetchIccRankings(): Promise<RankingSet[] | null> {
 
   try {
     const response = await fetch(ICC_RANKINGS_URL, {
-      cache: "force-cache",
       next: { revalidate: REVALIDATE_SECONDS },
       headers: {
         Accept: "text/html",

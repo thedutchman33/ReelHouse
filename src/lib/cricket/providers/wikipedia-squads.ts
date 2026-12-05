@@ -158,7 +158,6 @@ async function wikiJson<T>(params: Record<string, string>): Promise<T | null> {
   const query = new URLSearchParams({ format: "json", formatversion: "2", ...params });
   try {
     const response = await fetch(`${WIKI_API}?${query}`, {
-      cache: "force-cache",
       next: { revalidate: REVALIDATE_SECONDS },
       headers: {
         Accept: "application/json",

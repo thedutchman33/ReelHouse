@@ -9,6 +9,16 @@ import { getRawCircuitFrame } from "@/lib/circuit";
 // ---------------------------------------------------------------------------
 
 const OF1 = "https://api.openf1.org/v1";
+const F1API = "https://f1api.dev/api";
+/** Optional OpenF1 sponsor token; without it live sessions are read-only blocked. */
+const OF1_TOKEN = process.env.OPENF1_API_KEY?.trim();
+
+function of1Headers(): Record<string, string> {
+  return {
+    Accept: "application/json",
+    ...(OF1_TOKEN ? { Authorization: `Bearer ${OF1_TOKEN}` } : {}),
+  };
+}
 
 /** Sessions shown on the page — test days ("Day 1/2/3") are excluded. */
 const SESSION_ORDER = [
@@ -86,7 +96,7 @@ async function of1<T>(path: string, revalidate: number): Promise<T | null> {
   try {
     let res = await fetch(`${OF1}${path}`, {
       next: { revalidate },
-      headers: { Accept: "application/json" },
+      headers: of1Headers(),
     });
     // OpenF1 rate-limits (30 req/min). One bounded retry covers cold passes
     // where several uncached fetches race each other; polling recovers the rest.
@@ -94,7 +104,7 @@ async function of1<T>(path: string, revalidate: number): Promise<T | null> {
       await new Promise((r) => setTimeout(r, 2000));
       res = await fetch(`${OF1}${path}`, {
         next: { revalidate },
-        headers: { Accept: "application/json" },
+        headers: of1Headers(),
       });
     }
     if (!res.ok) return null;
@@ -115,7 +125,7 @@ export async function getF1Schedule(year = new Date().getUTCFullYear()): Promise
     of1<F1Meeting[]>(`/meetings?year=${year}`, 60 * 5),
     of1<F1Session[]>(`/sessions?year=${year}`, 60 * 5),
   ]);
-  if (!meetings?.length || !sessions?.length) return null;
+  if (!meetings?.length || !sessions?.length) return getF1ApiSchedule(year);
 
   const now = Date.now();
   const rounds: F1Round[] = [];
@@ -172,6 +182,134 @@ export async function getF1Schedule(year = new Date().getUTCFullYear()): Promise
     nextRoundIndex,
     nextSession: upcoming[0] ?? null,
   };
+}
+
+// OpenF1 blocks every keyless request while any session is live — historical
+// data included — and that is exactly when this page gets opened. f1api.dev is
+// keyless and publishes the same weekend session times, so the calendar and
+// countdown keep working during those windows. Its sessions carry no OpenF1
+// keys, so telemetry for them stays unavailable until OpenF1 answers again.
+interface F1ApiTime {
+  date?: string | null;
+  time?: string | null;
+}
+
+interface F1ApiRace {
+  round?: number;
+  raceName?: string;
+  schedule?: Record<string, F1ApiTime | undefined>;
+  circuit?: { circuitName?: string; country?: string; city?: string };
+}
+
+const F1_API_SESSIONS: Array<[string, string, string]> = [
+  ["fp1", "Practice 1", "Practice"],
+  ["fp2", "Practice 2", "Practice"],
+  ["fp3", "Practice 3", "Practice"],
+  ["sprintQualy", "Sprint Qualifying", "Qualifying"],
+  ["qualy", "Qualifying", "Qualifying"],
+  ["sprintRace", "Sprint", "Race"],
+  ["race", "Race", "Race"],
+];
+
+function f1ApiInstant(slot: F1ApiTime | undefined): string | null {
+  if (!slot?.date) return null;
+  const time = slot.time && /^\d{2}:\d{2}/.test(slot.time) ? slot.time : "00:00:00Z";
+  const ms = Date.parse(`${slot.date}T${time}`);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+function sessionEnd(session: F1Session): number {
+  const start = Date.parse(session.date_start);
+  const end = session.date_end ? Date.parse(session.date_end) : NaN;
+  // OpenF1 reports real ends; f1api.dev does not. Three hours mirrors the
+  // client's own fallback, so a session is not marked done the moment it starts.
+  return Number.isFinite(end) ? end : start + 3 * 3600_000;
+}
+
+/** Calendar fallback for OpenF1's live-session lockout. Real times, no synthetic data. */
+async function getF1ApiSchedule(year: number): Promise<F1Schedule | null> {
+  try {
+    const response = await fetch(`${F1API}/${year}`, {
+      next: { revalidate: 60 * 5 },
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) return null;
+    const body = (await response.json()) as { races?: F1ApiRace[] };
+    if (!body.races?.length) return null;
+
+    const now = Date.now();
+    const rounds: F1Round[] = [];
+    for (const race of body.races) {
+      const round = race.round;
+      if (!round || !race.raceName) continue;
+      const meetingKey = -(year * 1000 + round);
+      const sessions: F1Session[] = [];
+      F1_API_SESSIONS.forEach(([slot, name, type], index) => {
+        const start = f1ApiInstant(race.schedule?.[slot]);
+        if (!start) return;
+        sessions.push({
+          session_key: -(year * 100000 + round * 10 + index),
+          session_name: name,
+          session_type: type,
+          meeting_key: meetingKey,
+          location: race.circuit?.city ?? "",
+          country_name: race.circuit?.country ?? "",
+          country_code: null,
+          date_start: start,
+          date_end: null,
+          year,
+        });
+      });
+      sessions.sort((a, b) => Date.parse(a.date_start) - Date.parse(b.date_start));
+      const raceSession = sessions.find((session) => session.session_name === "Race");
+      if (!raceSession) continue;
+      rounds.push({
+        meeting: {
+          meeting_key: meetingKey,
+          meeting_name: race.raceName,
+          meeting_official_name: race.raceName,
+          location: race.circuit?.city ?? "",
+          country_code: null,
+          country_name: race.circuit?.country ?? "",
+          country_flag: null,
+          circuit_short_name: race.circuit?.circuitName ?? null,
+          circuit_info_url: null,
+          circuit_image: null,
+          gmt_offset: null,
+          date_start: sessions[0].date_start,
+          date_end: sessions[sessions.length - 1].date_start,
+          year,
+          is_cancelled: false,
+        },
+        sessions,
+        race: raceSession,
+      });
+    }
+    if (!rounds.length) return null;
+    rounds.sort((a, b) => Date.parse(a.race.date_start) - Date.parse(b.race.date_start));
+
+    const nextSession =
+      rounds
+        .flatMap((round) => round.sessions)
+        .filter((session) => sessionEnd(session) >= now)
+        .sort((a, b) => Date.parse(a.date_start) - Date.parse(b.date_start))[0] ?? null;
+    const nextRoundIndex = Math.max(
+      0,
+      rounds.findIndex((round) => sessionEnd(round.race) >= now)
+    );
+
+    return {
+      year,
+      nowUtc: new Date(now).toISOString(),
+      rounds,
+      tests: [],
+      nextRoundIndex,
+      nextSession,
+    };
+  } catch {
+    return null;
+  }
 }
 
 // ------------------------------ TELEMETRY ----------------------------------

@@ -180,7 +180,6 @@ export async function fetchBcciPlayerStats(playerId: number): Promise<PlayerStat
   if (!Number.isInteger(playerId) || playerId <= 0) return null;
   try {
     const response = await fetch(`${STATS}/player/${playerId}/stats`, {
-      cache: "force-cache",
       next: { revalidate: 6 * 60 * 60 },
       headers: {
         Accept: "application/json",

@@ -118,7 +118,6 @@ export interface BffLive {
 
 async function bffFetch<T>(url: string, revalidate: number): Promise<T> {
   const response = await fetch(url, {
-    cache: "force-cache",
     next: { revalidate },
     headers: {
       Accept: "application/json",
@@ -503,7 +502,6 @@ interface StatsSquadTeam {
 
 async function statsFetch<T>(path: string, revalidate: number): Promise<T> {
   const response = await fetch(`https://stats.bcci.tv${path}`, {
-    cache: "force-cache",
     next: { revalidate },
     headers: {
       Accept: "application/json",
