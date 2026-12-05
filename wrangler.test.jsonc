@@ -1,0 +1,34 @@
+{
+  // Isolated Cloudflare Workers Free TEST deployment.
+  //
+  // This is deliberately NOT the production config: the worker name is
+  // different, there are no routes/custom domains, and nothing here can affect
+  // reelhouse.me. Use it to measure Free-plan CPU/wall time and to exercise the
+  // real runtime:
+  //
+  //   node node_modules/wrangler/bin/wrangler.js deploy --config wrangler.test.jsonc
+  //   node node_modules/wrangler/bin/wrangler.js secret bulk .dev.vars --config wrangler.test.jsonc
+  //   node node_modules/wrangler/bin/wrangler.js tail reelhouse-cf-test --format json
+  //
+  // SITE_URL is set to the workers.dev URL after the first deploy so auth
+  // redirects stay on the test worker rather than production.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "reelhouse-cf-test",
+  "main": "worker-dist/index.js",
+  "compatibility_date": "2025-10-01",
+  "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
+  "assets": {
+    "directory": "./web-dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/auth/*"]
+  },
+  "observability": {
+    "enabled": true
+  },
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "SITE_URL": "https://reelhouse-cf-test.ry2287616.workers.dev"
+  }
+}

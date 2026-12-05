@@ -173,6 +173,45 @@ const TMDB_GENRES: Record<number, string> = {
 // dead or blocked CDN should cost the page about half that.
 const TMDB_TIMEOUT_MS = 5000;
 
+/**
+ * How many TMDB requests may be in flight at once.
+ *
+ * Cloudflare Workers (Free included) allow only six simultaneous outgoing
+ * connections per invocation. A page like /api/home fans out more than that
+ * (the home rows alone are 13 calls), so the extras sit queued in the runtime —
+ * and because the 5s AbortSignal below starts when `tmdb()` is called, a queued
+ * call could time out before it ever ran. That made /api/home silently fall
+ * back to the sample catalogue on the edge while single-fetch routes worked.
+ *
+ * Four leaves two connections for the non-TMDB calls in the same request
+ * (AniList, watch providers). Node/Vercel keeps its previous unbounded
+ * behaviour.
+ */
+const IS_WORKERS_RUNTIME =
+  typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined";
+const TMDB_MAX_CONCURRENCY = IS_WORKERS_RUNTIME ? 4 : Number.POSITIVE_INFINITY;
+
+let tmdbActive = 0;
+const tmdbWaiters: Array<() => void> = [];
+
+/**
+ * Run one TMDB request once a concurrency slot is free. The caller's timeout
+ * clock must start inside `run`, not while waiting here.
+ */
+async function withTmdbSlot<T>(run: () => Promise<T>): Promise<T> {
+  if (tmdbActive >= TMDB_MAX_CONCURRENCY) {
+    await new Promise<void>((resolve) => tmdbWaiters.push(resolve));
+  }
+  tmdbActive += 1;
+  try {
+    return await run();
+  } finally {
+    tmdbActive -= 1;
+    // Hand the slot to the oldest waiter; it re-checks the cap itself.
+    tmdbWaiters.shift()?.();
+  }
+}
+
 async function tmdb<T = any>(
   path: string,
   params: Record<string, string> = {},
@@ -194,28 +233,30 @@ async function tmdb<T = any>(
       signal: AbortSignal.timeout(TMDB_TIMEOUT_MS),
     });
 
-  const startedAt = Date.now();
-  let res: Response;
-  try {
-    res = await request();
-  } catch {
-    // One retry for network-level failures (DNS, connect/TLS timeouts), but
-    // only when the first attempt failed fast. A request that already burned
-    // the full timeout will not recover and would double the page's wait.
-    if (Date.now() - startedAt >= TMDB_TIMEOUT_MS - 500) return null;
+  return withTmdbSlot(async () => {
+    const startedAt = Date.now();
+    let res: Response;
     try {
       res = await request();
     } catch {
+      // One retry for network-level failures (DNS, connect/TLS timeouts), but
+      // only when the first attempt failed fast. A request that already burned
+      // the full timeout will not recover and would double the page's wait.
+      if (Date.now() - startedAt >= TMDB_TIMEOUT_MS - 500) return null;
+      try {
+        res = await request();
+      } catch {
+        return null;
+      }
+    }
+
+    if (!res.ok) return null;
+    try {
+      return (await res.json()) as T;
+    } catch {
       return null;
     }
-  }
-
-  if (!res.ok) return null;
-  try {
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
+  });
 }
 
 function liveSummary(raw: any, forcedType?: MediaType): MediaSummary | null {
@@ -306,9 +347,21 @@ const doomsdayWatchOrder = cache(async (): Promise<MediaSummary[]> => {
     .filter((m): m is MediaSummary => m !== null);
 });
 
-/** Recency floor for genre/editorial rows — keeps sections feeling current. */
-const threeYearsAgo = `${new Date().getFullYear() - 3}-01-01`;
-const todayISO = new Date().toISOString().slice(0, 10);
+/**
+ * Recency floor for genre/editorial rows — keeps sections feeling current.
+ *
+ * Computed per call, never at module scope: Cloudflare Workers freeze the clock
+ * during startup, so a module-level `new Date()` evaluates to the Unix epoch
+ * (`1970-01-01`). That silently made every "already released" hero compare fail
+ * on the edge, and the page fell back to the sample catalogue.
+ */
+function threeYearsAgo(): string {
+  return `${new Date().getFullYear() - 3}-01-01`;
+}
+
+function todayISO(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 /**
  * Row/grid cards render poster + title + year/rating only — overview text and
@@ -321,6 +374,8 @@ function compactForCard(item: MediaSummary): MediaSummary {
 }
 
 const liveHomeRows = cache(async (): Promise<MediaRow[]> => {
+  const recent = threeYearsAgo();
+  const today = todayISO();
 
   const [
     trending,
@@ -347,19 +402,19 @@ const liveHomeRows = cache(async (): Promise<MediaRow[]> => {
       with_genres: "878",
       sort_by: "popularity.desc",
       language: "en-US",
-      "primary_release_date.gte": threeYearsAgo,
+      "primary_release_date.gte": recent,
     }),
     tmdb("/discover/movie", {
       with_genres: "28",
       sort_by: "popularity.desc",
       language: "en-US",
-      "primary_release_date.gte": threeYearsAgo,
+      "primary_release_date.gte": recent,
     }),
     tmdb("/discover/movie", {
       with_genres: "35",
       sort_by: "popularity.desc",
       language: "en-US",
-      "primary_release_date.gte": threeYearsAgo,
+      "primary_release_date.gte": recent,
     }),
     // TMDB's region parameter on /movie/popular — a real India-specific ranking.
     tmdb("/movie/popular", { region: "IN", language: "en-US" }, 60 * 60),
@@ -379,7 +434,7 @@ const liveHomeRows = cache(async (): Promise<MediaRow[]> => {
       language: "en-US",
       "vote_count.gte": "500",
       "vote_average.gte": "7",
-      "primary_release_date.gte": threeYearsAgo,
+      "primary_release_date.gte": recent,
     }),
     // Anime row: same cross-type definition as the /anime page — Japanese
     // originals with the Animation genre, both series and films.
@@ -418,18 +473,18 @@ const liveHomeRows = cache(async (): Promise<MediaRow[]> => {
   {
     const all = liveList(bollywood, "movie").filter((m) => m.posterUrl);
     const upcoming = all
-      .filter((m) => (m.releaseDate ?? "") > todayISO)
+      .filter((m) => (m.releaseDate ?? "") > today)
       .slice(0, 3);
     const qualityRecent = all
       .filter(
         (m) =>
-          (m.releaseDate ?? "") <= todayISO &&
+          (m.releaseDate ?? "") <= today &&
           (m.releaseDate ?? "") >= `${new Date().getFullYear() - 1}-01-01` &&
           (m.rating ?? 0) >= 7
       )
       .slice(0, 8);
     const blockbusters = all
-      .filter((m) => (m.releaseDate ?? "") <= todayISO)
+      .filter((m) => (m.releaseDate ?? "") <= today)
       .slice(0, 8);
     const seen = new Set<string>();
     for (const m of [...upcoming, ...qualityRecent, ...blockbusters]) {
@@ -1185,7 +1240,7 @@ async function getCertification(
 
 export async function getHeroItems(): Promise<MediaSummary[]> {
   if (USE_LIVE) {
-    const today = todayISO;
+    const today = todayISO();
     const trending = await tmdb(
       "/trending/movie/week",
       { language: "en-US", include_adult: "false" },
