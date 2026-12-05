@@ -1,17 +1,12 @@
 import "server-only";
 
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import type { TrailerFeed, TrailerKind } from "@/types";
+import { fetchHtmlWithCookie } from "./moctale-transport";
 import {
   extractMoctaleSpacesPayload,
   parseMoctaleSpacesFeed,
 } from "./moctale-trailers";
 
-const execFileAsync = promisify(execFile);
-
-const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 const SPACES_URL = "https://www.moctale.in/spaces";
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const FAILURE_TTL_MS = 2 * 60 * 1000;
@@ -25,36 +20,9 @@ const inflight = new Map<string, Promise<TrailerFeed | null>>();
 async function fetchSpacesHtml(page: number): Promise<string | null> {
   const cookie = process.env.MOCTALE_COOKIE?.trim();
   if (!cookie) return null;
-
-  try {
-    // Cloudflare rejects Node's TLS fingerprint for some Moctale requests; the
-    // existing Moctale server bridge uses curl for the same reason.
-    const { stdout } = await execFileAsync(
-      "curl",
-      [
-        "--silent",
-        "--show-error",
-        "--location",
-        "--compressed",
-        "--max-time",
-        "12",
-        "--user-agent",
-        USER_AGENT,
-        "--cookie",
-        cookie,
-        `${SPACES_URL}?page=${page}&space_type=VIDEOS`,
-      ],
-      {
-        encoding: "utf8",
-        maxBuffer: 24 * 1024 * 1024,
-        timeout: 15000,
-        windowsHide: true,
-      }
-    );
-    return stdout;
-  } catch {
-    return null;
-  }
+  // The Worker build swaps the transport for a fetch-only implementation; in
+  // Node this keeps the curl path that Moctale's edge requires.
+  return fetchHtmlWithCookie(`${SPACES_URL}?page=${page}&space_type=VIDEOS`, cookie);
 }
 
 /**

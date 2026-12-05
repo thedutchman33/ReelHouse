@@ -74,7 +74,6 @@ const SNAPSHOT: MoctaleSnapshot = {
       verdictColor: "#B048FF",
       text: "A web-swinging crowd pleaser.",
       likes: 42,
-      comments: 8,
     },
     {
       id: "priya-2",
@@ -85,7 +84,6 @@ const SNAPSHOT: MoctaleSnapshot = {
       verdictColor: "#00d391",
       text: "The chemistry is the whole movie.",
       likes: 29,
-      comments: 3,
     },
     {
       id: "rohan-3",
@@ -96,7 +94,6 @@ const SNAPSHOT: MoctaleSnapshot = {
       verdictColor: "#fcb700",
       text: "Fun while it lasts.",
       likes: 14,
-      comments: 1,
     },
   ],
 };

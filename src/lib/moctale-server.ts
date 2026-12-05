@@ -1,8 +1,12 @@
 import "server-only";
 
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import type { Media } from "@/types";
+import {
+  HTML_ACCEPT,
+  fetchJsonWithCookie,
+  fetchPlainText,
+  fetchPublicHtml,
+} from "./moctale-transport";
 import {
   moctaleContentUrl,
   moctaleTitleTokens,
@@ -12,12 +16,6 @@ import {
   type MoctaleReview,
 } from "./moctale";
 
-const execFileAsync = promisify(execFile);
-
-const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
-const HTML_ACCEPT =
-  "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
 const CACHE_TTL_MS = 60 * 60 * 1000;
 /** Same hour, expressed for Next's fetch data cache (seconds). */
 const CACHE_TTL_S = CACHE_TTL_MS / 1000;
@@ -51,128 +49,6 @@ const reviewInflight = new Map<string, Promise<MoctaleReview[]>>();
 
 let slugCache: { expiresAt: number; slugs: string[] } | null = null;
 let slugInflight: Promise<string[]> | null = null;
-
-function looksLikeMoctalePage(html: string): boolean {
-  return (
-    html.includes("initialContent") &&
-    html.includes("genre_list") &&
-    !/Just a moment\.\.\./i.test(html.slice(0, 1200))
-  );
-}
-
-async function fetchTextWithNode(
-  url: string,
-  accept: string
-): Promise<string | null> {
-  try {
-    const response = await fetch(url, {
-      // NOT `cache: "no-store"`. A no-store fetch inside a server component
-      // opts the whole route out of static rendering, which is why
-      // /movie/[id], /tv/[id] and /anime/[id] answered `private, no-store`
-      // with `x-vercel-cache: MISS` on every hit despite their `revalidate`
-      // export — every visit re-ran this scrape (~1.1s) before any HTML.
-      // An hour matches this module's own snapshot TTL below, so caching here
-      // changes nothing about how fresh the data can be.
-      next: { revalidate: CACHE_TTL_S },
-      headers: {
-        accept,
-        "accept-language": "en-US,en;q=0.9",
-        "cache-control": "no-cache",
-        "user-agent": USER_AGENT,
-      },
-      signal: AbortSignal.timeout(6500),
-    });
-    if (!response.ok) return null;
-    return await response.text();
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Cloudflare rejects Node's TLS fingerprint on Moctale even when the page is
- * public. curl is available on the app's supported local/server environments
- * and fetches the exact same public HTML. This is only a transport fallback:
- * the parser still rejects challenges, 404s, mismatched titles, and empty data.
- */
-async function fetchTextWithCurl(url: string): Promise<string | null> {
-  try {
-    const { stdout } = await execFileAsync(
-      "curl",
-      [
-        "--silent",
-        "--show-error",
-        "--location",
-        "--compressed",
-        "--max-time",
-        "7",
-        "--user-agent",
-        USER_AGENT,
-        // Deliberately leave Accept at curl's default `*/*`. Sending Chrome's
-        // full HTML Accept header makes Cloudflare serve its managed challenge
-        // to this request, even though the public page is otherwise available.
-        url,
-      ],
-      {
-        encoding: "utf8",
-        maxBuffer: 8 * 1024 * 1024,
-        timeout: 9000,
-        windowsHide: true,
-      }
-    );
-    return stdout;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchMoctaleHtml(url: string): Promise<string | null> {
-  const nodeHtml = await fetchTextWithNode(url, HTML_ACCEPT);
-  if (nodeHtml && looksLikeMoctalePage(nodeHtml)) return nodeHtml;
-  const curlHtml = await fetchTextWithCurl(url);
-  return curlHtml && looksLikeMoctalePage(curlHtml) ? curlHtml : null;
-}
-
-/** JSON request carrying the operator's Moctale session cookie. */
-async function fetchMoctaleJson(
-  url: string,
-  cookie: string,
-  referer: string
-): Promise<unknown | null> {
-  try {
-    const { stdout } = await execFileAsync(
-      "curl",
-      [
-        "--silent",
-        "--show-error",
-        "--location",
-        "--compressed",
-        "--max-time",
-        "10",
-        "--user-agent",
-        USER_AGENT,
-        "--cookie",
-        cookie,
-        "--header",
-        "Accept: application/json",
-        "--header",
-        `Referer: ${referer}`,
-        url,
-      ],
-      {
-        encoding: "utf8",
-        maxBuffer: 4 * 1024 * 1024,
-        timeout: 12000,
-        windowsHide: true,
-      }
-    );
-    const body = stdout.trim();
-    if (!body.startsWith("{") && !body.startsWith("[")) return null;
-    return JSON.parse(body) as unknown;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The three most-liked reviews, read through the operator's signed-in Moctale
@@ -210,7 +86,7 @@ async function loadAuthenticatedReviews(
     ];
     let reviews: MoctaleReview[] = [];
     for (const endpoint of endpoints) {
-      const payload = await fetchMoctaleJson(endpoint, cookie, url);
+      const payload = await fetchJsonWithCookie(endpoint, cookie, url);
       if (!payload) continue;
       reviews = parseMoctaleReviewPayload(payload);
       if (reviews.length > 0) break;
@@ -238,9 +114,7 @@ async function getContentSlugs(): Promise<string[]> {
 
   slugInflight = (async () => {
     const xml =
-      (await fetchTextWithNode(SITEMAP_URL, "application/xml,text/xml,*/*")) ??
-      (await fetchTextWithCurl(SITEMAP_URL)) ??
-      "";
+      (await fetchPlainText(SITEMAP_URL, "application/xml,text/xml,*/*")) ?? "";
     const slugs = Array.from(
       xml.matchAll(/<loc>https?:\/\/[^<]*\/content\/([^<]+)<\/loc>/g)
     ).map((match) => match[1].trim());
@@ -296,7 +170,7 @@ async function fetchSnapshot(
   media: FetchedMedia,
   castNames: readonly string[]
 ): Promise<Snapshot> {
-  const html = await fetchMoctaleHtml(url);
+  const html = await fetchPublicHtml(url, HTML_ACCEPT);
   if (!html) return null;
   return parseMoctalePage(html, media, url, { castNames });
 }

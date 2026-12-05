@@ -33,7 +33,6 @@ export interface MoctaleReview {
   verdictColor: string;
   text: string;
   likes: number;
-  comments: number;
 }
 
 export interface MoctaleEvent {
@@ -393,9 +392,6 @@ function parseReviews(html: string): MoctaleReview[] {
     const likes = piece.match(
       /<span>❤️ <!-- -->([\d,]+)<!-- --> Likes<\/span>/
     )?.[1];
-    const comments = piece.match(
-      /<span>💬 <!-- -->([\d,]+)<!-- --> Comments<\/span>/
-    )?.[1];
 
     if (!name || !meta || !verdict || !body) continue;
 
@@ -416,7 +412,6 @@ function parseReviews(html: string): MoctaleReview[] {
       verdictColor: verdict[1],
       text: decodeHtml(body.replace(/<[^>]+>/g, "")).trim(),
       likes: Number((likes ?? "0").replace(/,/g, "")),
-      comments: Number((comments ?? "0").replace(/,/g, "")),
     });
   }
 
@@ -558,12 +553,6 @@ export function parseMoctaleReviewPayload(payload: unknown): MoctaleReview[] {
       text: body.replace(/<[^>]+>/g, "").trim(),
       likes: reviewCount(
         record.like_count ?? record.likes_count ?? record.likes ?? record.total_likes
-      ),
-      comments: reviewCount(
-        record.comment_count ??
-          record.comments_count ??
-          record.comments ??
-          record.total_comments
       ),
     });
   });

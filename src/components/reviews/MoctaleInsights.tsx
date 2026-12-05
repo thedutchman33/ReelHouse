@@ -630,10 +630,6 @@ function ReviewRow({
               </span>
               {review.likes} Likes
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span aria-hidden="true">💬</span>
-              {review.comments} Comments
-            </span>
           </div>
         </div>
       </div>

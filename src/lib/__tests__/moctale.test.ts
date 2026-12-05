@@ -50,7 +50,6 @@ function reviewMarkup({
   verdict,
   color,
   likes,
-  comments,
   text,
   avatar = "https://media.moctale.in/images/reviewer-1.jpg",
 }: {
@@ -60,7 +59,6 @@ function reviewMarkup({
   verdict: string;
   color: string;
   likes: number;
-  comments: number;
   text: string;
   avatar?: string;
 }) {
@@ -80,7 +78,6 @@ function reviewMarkup({
         <p class="text-xs text-[#CCCCCC] leading-relaxed line-clamp-2">${text}</p>
         <div class="flex items-center gap-3 text-[10px] text-[#8A8A93]">
           <span>❤️ <!-- -->${likes}<!-- --> Likes</span>
-          <span>💬 <!-- -->${comments}<!-- --> Comments</span>
         </div>
       </div>
     </div>
@@ -122,7 +119,6 @@ function pageHtml(overrides: Record<string, unknown> = {}) {
       verdict: "Skip",
       color: "#fe647e",
       likes: 7,
-      comments: 0,
       text: "A fourth review that must not displace the top three.",
       avatar: "https://media.moctale.in/images/reviewer-4.jpg",
     }),
@@ -133,7 +129,6 @@ function pageHtml(overrides: Record<string, unknown> = {}) {
       verdict: "Go For It",
       color: "#00d391",
       likes: 29,
-      comments: 3,
       text: "The chemistry is the whole movie &amp; it works.",
       avatar: "https://media.moctale.in/images/reviewer-2.jpg",
     }),
@@ -143,7 +138,6 @@ function pageHtml(overrides: Record<string, unknown> = {}) {
       verdict: "Perfection",
       color: "#B048FF",
       likes: 42,
-      comments: 8,
       text: "A web-swinging crowd pleaser.",
       avatar: "https://media.moctale.in/images/reviewer-1.jpg",
     }),
@@ -154,7 +148,6 @@ function pageHtml(overrides: Record<string, unknown> = {}) {
       verdict: "Timepass",
       color: "#fcb700",
       likes: 14,
-      comments: 1,
       text: "Fun while it lasts.",
       avatar: "https://media.moctale.in/images/reviewer-3.jpg",
     }),
@@ -222,7 +215,6 @@ describe("parseMoctalePage", () => {
     expect(snapshot?.reviews[0]).toMatchObject({
       username: "aarav_cinema",
       likes: 42,
-      comments: 8,
       verdict: "Perfection",
       verdictColor: "#B048FF",
       age: "2 days ago",

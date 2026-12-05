@@ -73,7 +73,6 @@ describe("parseMoctaleReviewPayload", () => {
       verdict: "Perfection",
       verdictColor: "#B048FF",
       likes: 42,
-      comments: 8,
       avatarUrl: "https://www.moctale.in/media/aarav.webp",
     });
     expect(reviews[0].age).toBe("2 days ago");
@@ -103,7 +102,6 @@ describe("parseMoctaleReviewPayload", () => {
       name: "Maya Rao",
       verdict: "Go for it",
       likes: 1204,
-      comments: 16,
     });
   });
 
