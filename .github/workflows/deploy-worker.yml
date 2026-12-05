@@ -7,6 +7,10 @@ name: Deploy Worker
 #                            Workers Routes:Edit and Account Settings:Read on the
 #                            ReelHouse account.
 #   CLOUDFLARE_ACCOUNT_ID  – the account that owns the `reelhouse` Worker.
+#   NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY – public values
+#                            inlined into the SPA at build time (the anon key is
+#                            browser-safe under RLS). Without them the build
+#                            disables accounts.
 # Worker secrets (TMDB_API_KEY, …) are stored on Cloudflare and survive deploys.
 
 on:
@@ -30,6 +34,9 @@ jobs:
       - run: npm ci
       # build:cf = bundle the API Worker, then build the Vite SPA into web-dist/.
       - run: npm run build:cf
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       - run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

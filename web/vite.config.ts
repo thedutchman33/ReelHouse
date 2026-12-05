@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import fs from "node:fs";
 import path from "node:path";
 
 // ---------------------------------------------------------------------------
@@ -11,10 +12,35 @@ import path from "node:path";
 // ---------------------------------------------------------------------------
 const root = path.resolve(__dirname, "..");
 
-/** Expose the NEXT_PUBLIC_* values the existing client modules read. */
+/** Parse KEY=value pairs from a dotenv-style file; missing files are skipped. */
+function readEnvFile(file: string): Record<string, string> {
+  const values: Record<string, string> = {};
+  if (!fs.existsSync(file)) return values;
+  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+    const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    if (!match) continue;
+    values[match[1]] = match[2].trim().replace(/^["']|["']$/g, "");
+  }
+  return values;
+}
+
+/**
+ * Expose the NEXT_PUBLIC_* values the existing client modules read.
+ *
+ * They are inlined at build time, so the build environment has to carry them.
+ * CI supplies them as env vars; a local production build gets them from
+ * `.dev.vars` (git-ignored, same file `wrangler dev` reads) or `.env.local`.
+ * Without this the SPA ships with an empty Supabase URL and key, and every
+ * account screen reports "Accounts aren't enabled on this deployment".
+ */
 function publicEnvDefines() {
   const defines: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
+  const values = {
+    ...readEnvFile(path.join(root, ".env.local")),
+    ...readEnvFile(path.join(root, ".dev.vars")),
+    ...process.env,
+  };
+  for (const [key, value] of Object.entries(values)) {
     if (!key.startsWith("NEXT_PUBLIC_")) continue;
     defines[`process.env.${key}`] = JSON.stringify(value ?? "");
   }
