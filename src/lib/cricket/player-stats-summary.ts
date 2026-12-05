@@ -2,7 +2,6 @@ import type {
   MatchFormat,
   PlayerBattingStat,
   PlayerBowlingStat,
-  PlayerStatsData,
 } from "./types";
 
 export interface BattingSummary {
@@ -39,11 +38,6 @@ export interface BowlingSummary {
   fiveWickets: number;
   dotPct: number | null;
   boundaryPct: number | null;
-}
-
-export interface SeasonPoint {
-  label: string;
-  value: number;
 }
 
 export const INTERNATIONAL_FORMATS: MatchFormat[] = ["Test", "ODI", "T20I"];
@@ -159,40 +153,6 @@ function metricValue(
   return "wickets" in row ? row.wickets : 0;
 }
 
-export function seasonSeries(
-  rows: PlayerBattingStat[] | PlayerBowlingStat[],
-  metric: "runs" | "wickets" | "matches"
-): SeasonPoint[] {
-  const grouped = new Map<string, number>();
-  for (const row of rows) {
-    if (!row.season || row.format == null) continue;
-    grouped.set(row.season, (grouped.get(row.season) ?? 0) + metricValue(row, metric));
-  }
-  return [...grouped.entries()]
-    .sort((a, b) => {
-      const year = (label: string) => Number.parseInt(label.slice(0, 4), 10) || 0;
-      return year(a[0]) - year(b[0]) || a[0].localeCompare(b[0]);
-    })
-    .slice(-9)
-    .map(([label, value]) => ({ label, value }));
-}
-
-export function competitionSeries(
-  rows: PlayerBattingStat[] | PlayerBowlingStat[],
-  metric: "runs" | "wickets",
-  limit = 6
-): { label: string; value: number }[] {
-  const grouped = new Map<string, number>();
-  for (const row of rows) {
-    if (!row.competition) continue;
-    grouped.set(row.competition, (grouped.get(row.competition) ?? 0) + metricValue(row, metric));
-  }
-  return [...grouped.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit)
-    .map(([label, value]) => ({ label, value }));
-}
-
 export function formatSplit(
   rows: PlayerBattingStat[] | PlayerBowlingStat[],
   metric: "runs" | "wickets"
@@ -203,39 +163,4 @@ export function formatSplit(
       .filter((row) => row.format === format)
       .reduce((sum, row) => sum + metricValue(row, metric), 0),
   })).filter((entry) => entry.value > 0);
-}
-
-export function careerSpan(stats: PlayerStatsData): string | null {
-  const rows = [...stats.career.batting, ...stats.career.bowling].filter(
-    (row) => row.format != null && row.span
-  );
-  if (!rows.length) return null;
-  const spans = rows.map((row) => row.span as string).sort();
-  const first = spans[0]?.split("-")[0];
-  const last = spans
-    .map((span) => span.split("-").at(-1) ?? span)
-    .sort()
-    .at(-1);
-  return first && last ? `${first}–${last}` : null;
-}
-
-export function hasBatting(stats: PlayerStatsData | null): boolean {
-  return Boolean(stats && internationalBatting(stats.career.batting).some((row) => row.innings > 0));
-}
-
-export function hasBowling(stats: PlayerStatsData | null): boolean {
-  return Boolean(
-    stats &&
-      internationalBowling(stats.career.bowling).some(
-        (row) => row.innings > 0 || row.balls > 0
-      )
-  );
-}
-
-export function isBatterRole(role: string): boolean {
-  return /bat|wicket|all/i.test(role);
-}
-
-export function isBowlerRole(role: string): boolean {
-  return /bowl|all/i.test(role);
 }

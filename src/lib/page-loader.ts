@@ -32,13 +32,3 @@ export function startPageLoader(href?: string, delay?: number): void {
     })
   );
 }
-
-/** Hide the loader immediately (still respects the minimum visible time). */
-export function stopPageLoader(): void {
-  if (typeof window === "undefined") return;
-  window.dispatchEvent(
-    new CustomEvent<PageLoaderDetail>(PAGE_LOADER_EVENT, {
-      detail: { action: "stop" },
-    })
-  );
-}

@@ -34,6 +34,10 @@
   },
   "vars": {
     // Non-secret defaults. Secrets are set with `wrangler secret put`.
-    "SITE_URL": "https://reelhouse.me"
+    "SITE_URL": "https://reelhouse.me",
+    // AniList blocks Cloudflare Worker egress; the Worker calls the
+    // authenticated Supabase relay. Set ANILIST_RELAY_SECRET with
+    // `wrangler secret put`.
+    "ANILIST_RELAY_URL": "https://zhttohwjhtrrtsxnqsqs.supabase.co/functions/v1/anilist-relay"
   }
 }

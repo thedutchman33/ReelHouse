@@ -63,13 +63,6 @@ export const HelpIcon = (p: IconProps) => (
   </Svg>
 );
 
-export const LinkIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-  </Svg>
-);
-
 export const GaugeIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 18a8 8 0 1 1 16 0" />
@@ -82,13 +75,6 @@ export const BookOpenIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" />
     <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />
-  </Svg>
-);
-
-export const KeyIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <circle cx="9" cy="11" r="3" />
-    <path d="M17 11l-4 4-2-2M5 21v-2a4 4 0 0 1 4-4h.5" />
   </Svg>
 );
 
@@ -122,15 +108,6 @@ export const DevicesIcon = (p: IconProps) => (
   </Svg>
 );
 
-export const QrIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <rect x="3" y="3" width="6" height="6" rx="1" />
-    <rect x="15" y="3" width="6" height="6" rx="1" />
-    <rect x="3" y="15" width="6" height="6" rx="1" />
-    <path d="M15 15h2v2h-2zM19 15h2M15 19h2M19 19h2M19 21v-2" />
-  </Svg>
-);
-
 export const ChevronDownIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="m6 9 6 6 6-6" />
@@ -149,29 +126,9 @@ export const CheckIcon = (p: IconProps) => (
   </Svg>
 );
 
-export const CloseIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M6 6l12 12M18 6 6 18" />
-  </Svg>
-);
-
-export const CopyIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <rect x="9" y="9" width="11" height="11" rx="2" />
-    <path d="M5 15V5a2 2 0 0 1 2-2h10" />
-  </Svg>
-);
-
 export const LogOutIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
-  </Svg>
-);
-
-export const CameraIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M4 7h3l2-3h6l2 3h3v13H4z" />
-    <circle cx="12" cy="13" r="3.5" />
   </Svg>
 );
 
@@ -200,19 +157,5 @@ export const GoogleIcon = ({ size = 18, ...rest }: IconProps) => (
       fill="#1976D2"
       d="M43.61 20.08H42V20H24v8h11.3a12.04 12.04 0 0 1-4.08 5.57l6.19 5.24C36.97 39.2 44 34 44 24c0-1.34-.14-2.65-.39-3.92z"
     />
-  </svg>
-);
-
-export const DiscordIcon = ({ size = 16, ...rest }: IconProps) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    stroke="none"
-    aria-hidden="true"
-    {...rest}
-  >
-    <path d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09c-.01-.02-.04-.03-.07-.03c-1.5.26-2.93.71-4.27 1.33c-.01 0-.02.01-.03.02c-2.72 4.07-3.47 8.03-3.1 11.95c0 .02.01.04.03.05c1.8 1.32 3.53 2.12 5.24 2.65c.03.01.06 0 .07-.02c.4-.55.76-1.13 1.07-1.74c.02-.04 0-.08-.04-.09c-.57-.22-1.11-.48-1.64-.78c-.04-.02-.04-.08-.01-.11c.11-.08.22-.17.33-.25c.02-.02.05-.02.07-.01c3.44 1.57 7.15 1.57 10.55 0c.02-.01.05 0 .07.01c.11.09.22.17.33.26c.04.03.04.09-.01.11c-.52.31-1.07.56-1.64.78c-.04.01-.05.06-.04.09c.32.61.68 1.19 1.07 1.74c.03.01.06.02.09.01c1.72-.53 3.45-1.33 5.25-2.65c.02-.01.03-.03.03-.05c.44-4.53-.73-8.46-3.1-11.95c-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12c0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12c0 1.17-.83 2.12-1.89 2.12z" />
   </svg>
 );

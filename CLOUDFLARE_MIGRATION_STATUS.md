@@ -1,7 +1,7 @@
 # Cloudflare Workers Free migration — status
 
 Branch: `feature/cloudflare-workers-free-migration`
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ## Architecture
 
@@ -12,6 +12,7 @@ wrangler.test.jsonc   (isolated Workers Free test deployment)
 │   ├── index.ts      routing, security headers, cookie handling
 │   ├── api/          ported Next route handlers + Workers-native endpoints
 │   └── shims/        next/server, next/headers, next/cache, server-only
+├── supabase/functions/anilist-relay/  authenticated AniList transport (CF only)
 └── web-dist/         Vite SPA (React 19 + react-router) — static assets
 ```
 
@@ -25,14 +26,48 @@ shapes the Next.js app produced.
 | --- | --- |
 | URL | https://reelhouse-cf-test.ry2287616.workers.dev |
 | Config | `wrangler.test.jsonc` (own name, **no routes/custom domains**) |
-| Version | `0e211dfc-8657-432b-9f3e-7ac8169c5747` |
-| Worker startup | 10 ms (deploy output) |
-| Upload | ~648 KiB / 168 KiB gzip; 4,834 static asset files |
-| Env | 8 secrets uploaded with `wrangler secret bulk .dev.vars` (never committed) |
+| Version | `61ca9c6c-8ad8-4c4f-9c7d-4d3857fdd854` |
+| Worker startup | 8 ms (deploy output) |
+| Upload | 714.13 KiB / 198.81 KiB gzip; 4,857 static asset files |
+| Env | 9 secrets uploaded with `wrangler secret bulk .dev.vars` (never committed), including `ANILIST_RELAY_SECRET` |
 | Production | Untouched — no DNS, routes, or production deployment was changed |
 
 The first deploy attempt failed with a transient `401` during asset upload and
 succeeded on retry; no config change was needed.
+
+## AniList relay (verified against the deployed Supabase runtime)
+
+AniList blocks most Cloudflare Worker IPs at its edge (its developers cite
+platform abuse). The Worker therefore sends the unchanged GraphQL queries to
+`https://zhttohwjhtrrtsxnqsqs.supabase.co/functions/v1/anilist-relay`, which runs
+on Supabase Edge Runtime and calls the official `https://graphql.anilist.co`
+endpoint. This removes the Vercel dependency without changing AniList IDs,
+queries, artwork URLs, recommendations, seasons, or response mapping.
+
+| Check | Result (deployed Supabase runtime) |
+| --- | --- |
+| Anime search (`bleach`, same query as the app) | HTTP 200; 13 results; first = Bleach, id 269; AniList artwork URL returned |
+| Anime detail (same query as the app) | HTTP 200; Naruto id 20; 220 episodes; 12 relation edges; 20 recommendation nodes; 26 streaming episodes |
+| Artwork | `HEAD` on two covers + one banner = HTTP 200, `image/png`/`image/jpeg`; `Cache-Control` present |
+| Repeated requests | 8/8 probe calls HTTP 200; every AniList sub-call 200; wall 0.77–2.35 s, AniList 0.53–0.62 s |
+| Rate limit | AniList returned `x-ratelimit-limit: 30`; remaining fell 29 → 14 over 8 probes (two upstream calls each) |
+| Relay cache | Same search first 2.1 s (`MISS`), repeat 391 ms (`HIT`) |
+| Relay auth | Wrong shared secret → 401; mutation → 400; unknown variable → 400 |
+| Local Worker end-to-end | `/api/search?q=bleach&type=anime` 200/13; `/api/media/anime/20` 200/Naruto 220 eps; warm detail 7 ms |
+| Anime browse/row | `/api/browse?type=anime` 200/40 items/125 pages; `/api/home/rows/anime` 200/18 items |
+| Anime year filter | `/api/browse?type=anime&genre=Adventure&year=2024` 200/40 AniList items (the query also fixed two pre-existing AniList schema mistakes: `startDate_lesser` and integer `FuzzyDateInt` YYYYMMDD) |
+| Previously failing title | `/api/media/anime/195604` now 200 (Black Clover S2, 2 seasons, 170 episodes, 12 recommendations) |
+| **Deployed Cloudflare Worker** | Search 200/13 Bleach; detail 200/Naruto 220 eps; filtered browse 200/40 AniList items; anime row 200/18; `/anime/20` and `/anime/195604` return HTML shells |
+| Cache correctness | Bumped the Worker cache namespace to v2 and stopped caching 404s; a pre-relay cached 404 no longer masks a recovered title |
+| Artwork CSP | Added `https://*.anilist.co` to `img-src` in both Worker and Next CSPs |
+
+The relay requires `ANILIST_RELAY_SECRET`, accepts only POST GraphQL queries
+(no mutations/subscriptions), rejects introspection and unknown variables, caps
+body/query/variable sizes, caches successful responses, and allows at most 24
+upstream calls/minute per isolate. The Worker also caches relay responses in the
+edge Cache API. Supabase Free includes 500,000 Edge Function invocations/month
+and 5 GB egress; no paid infrastructure is required. The temporary probe function
+was deleted after testing; only `anilist-relay` remains.
 
 ## F1 data sources (all free)
 
@@ -79,6 +114,12 @@ throughout.
 | Static assets | `/` 200 `Content-Type: text/html`, `CF-Cache-Status: HIT` |
 | Error handling | `/api/nope` 404; `GET /api/progress` 405 with `Allow: POST` |
 | Tests | **514 passed / 52 files** |
+| SPA navigation | Route-shaped skeletons for browse/detail/watch/F1/cricket/settings; shell is no longer remounted, footer stays below the fold, and the full-screen transition overlay is disabled in the SPA |
+| Browse OTT filter | Loaded from `/api/ott` in the SPA; 23 providers match production/home; Netflix filter returns 160 results |
+| Hover prefetch | A title's detail payload is fetched after hover/focus intent and reused on click (one request total) |
+| Full route sweep | 31 page files / **35 concrete routes**, desktop and mobile: 200s, zero horizontal overflow, no page errors. `/anime/[id]` now has a working AniList detail source through the authenticated Supabase relay |
+| Full API sweep | **75 checks across all 41 API route files**: zero 5xx after bounding `/api/cricket/player-photos` (Workers Free allows 50 subrequests); auth routes correctly return 401 |
+| Dead-code cleanup | Removed 286 lines of confirmed-unused UI/icons and helper functions; every symbol was grep-checked across app, worker, scripts and tests before deletion. Intentional dev tooling and over-exported internal helpers were kept |
 | Builds | `tsc -p tsconfig.cf.json` clean; SPA + Worker build clean |
 
 A live verification script (`.tmp/verify-live.mjs`, not committed) ran **44/44
@@ -243,6 +284,8 @@ connections and stays well under the 50-subrequest Free cap by construction.
 4. **Provider iframe playback** — the players return a blocked/403 document in
    this environment, on production too; stream playback itself is unverified.
 5. **Memory and subrequest counts** — not exposed by the available tooling.
+6. **Direct Cloudflare → AniList** — remains blocked at AniList's edge. The test Worker now reaches AniList through the Supabase relay; direct calls are still not attempted. Do not add header/query workarounds; the block is IP-level and AniList's developers recommend a non-shared service.
+7. **Production rollout** — the isolated test Worker is on `61ca9c6c-8ad8-4c4f-9c7d-4d3857fdd854` with the relay and secret. Production Cloudflare has not been deployed; Vercel production remains untouched and uses AniList directly. Before production, upload `ANILIST_RELAY_SECRET` and deploy with the production config.
 
 ### Home row intermittent 500s
 
@@ -268,4 +311,8 @@ node node_modules/wrangler/bin/wrangler.js tail reelhouse-cf-test --config wrang
 
 node scripts/verify-cricket-parity.mjs
 node scripts/shoot.mjs https://reelhouse-cf-test.ry2287616.workers.dev .tmp/shots/live-deployed
+
+# AniList relay (Supabase Edge Runtime)
+supabase functions deploy anilist-relay --remote=<reelhouse-project-ref> --use-api --no-verify-jwt
+supabase secrets set ANILIST_RELAY_SECRET=<server-secret> --remote=<reelhouse-project-ref>
 ```

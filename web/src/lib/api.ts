@@ -19,11 +19,25 @@ const inflight = new Map<string, Promise<unknown>>();
 /** Session cache lifetime for a page-level fetch. */
 const MEMORY_TTL_MS = 60_000;
 
+/** A stuck API request must not leave a page on its skeleton forever. */
+const REQUEST_TIMEOUT_MS = 20_000;
+
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
     this.name = "ApiError";
   }
+}
+
+/**
+ * Warm the session cache for a route the pointer is about to open. The
+ * detail page calls the same path through useApi, so a prefetched title is
+ * already resolved by the time the click happens.
+ */
+export function prefetchApi(path: string): void {
+  void apiGet(path).catch(() => {
+    // Prefetch is best-effort; the real navigation will surface errors.
+  });
 }
 
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -38,6 +52,11 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
       signal,
       headers: { Accept: "application/json" },
       credentials: "same-origin",
+      // A title that failed before the AniList relay existed may still be
+      // sitting in the browser cache as a 404. Revalidate media details so a
+      // recovered response can replace it; the in-memory cache still absorbs
+      // repeat views during the session.
+      cache: path.startsWith("/api/media/") ? "no-cache" : "default",
     });
     if (!response.ok) {
       throw new ApiError(response.status, `Request failed: ${response.status}`);
@@ -86,6 +105,16 @@ export function useApi<T>(
       return;
     }
     const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      if (!mounted.current) return;
+      controller.abort();
+      setState((prev) => ({
+        data: prev.data,
+        error: new ApiError(0, "Request timed out"),
+        loading: false,
+        initial: false,
+      }));
+    }, REQUEST_TIMEOUT_MS);
     setState((prev) => ({
       ...prev,
       loading: true,
@@ -94,10 +123,12 @@ export function useApi<T>(
     }));
     apiGet<T>(path, controller.signal)
       .then((data) => {
+        window.clearTimeout(timeout);
         if (!mounted.current || controller.signal.aborted) return;
         setState({ data, error: null, loading: false, initial: false });
       })
       .catch((error: unknown) => {
+        window.clearTimeout(timeout);
         if (!mounted.current || controller.signal.aborted) return;
         if (error instanceof DOMException && error.name === "AbortError") return;
         setState((prev) => ({
@@ -112,6 +143,7 @@ export function useApi<T>(
       });
     return () => {
       mounted.current = false;
+      window.clearTimeout(timeout);
       controller.abort();
     };
   }, [path, refreshToken]);

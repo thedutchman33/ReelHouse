@@ -93,7 +93,7 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://image.tmdb.org https://img.youtube.com https://i.ytimg.com https://*.ytimg.com https://yt3.googleusercontent.com https://lh3.googleusercontent.com https://*.googleusercontent.com https://media.moctale.in https://images.icc-cricket.com https://www.bcci.tv https://raw.githubusercontent.com https://archive.org https://*.archive.org",
+  "img-src 'self' data: blob: https://image.tmdb.org https://img.youtube.com https://i.ytimg.com https://*.ytimg.com https://yt3.googleusercontent.com https://lh3.googleusercontent.com https://*.googleusercontent.com https://media.moctale.in https://images.icc-cricket.com https://www.bcci.tv https://raw.githubusercontent.com https://archive.org https://*.archive.org https://*.anilist.co",
   "font-src 'self' https://fonts.gstatic.com data:",
   "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co",
   "media-src 'self' blob:",

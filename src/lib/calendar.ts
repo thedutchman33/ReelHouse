@@ -130,10 +130,6 @@ export function resolveSelectedDate(
   return month === monthKey() ? todayKey() : `${month}-01`;
 }
 
-export function isDateKey(value: string | undefined | null): value is string {
-  return Boolean(value && DATE_RE.test(value));
-}
-
 export function filterFromType(
   value: string | null | undefined
 ): CalendarFilter {
@@ -246,17 +242,4 @@ export function episodeBadge(episode: CalendarEpisode): string {
 /** Episode title, or "N episodes" for a same-day batch. */
 export function episodeSubtitle(episode: CalendarEpisode): string {
   return episode.count > 1 ? `${episode.count} episodes` : episode.title;
-}
-
-/** "Today", "Tomorrow", or a short date — the day-detail badge. */
-export function relativeDayBadge(iso: string): string {
-  const [year, month, day] = iso.split("-").map(Number);
-  const target = new Date(year, month - 1, day);
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const diff = Math.round((target.getTime() - start.getTime()) / 86_400_000);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Tomorrow";
-  if (diff === -1) return "Yesterday";
-  return target.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }

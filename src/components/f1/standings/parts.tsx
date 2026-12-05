@@ -64,27 +64,6 @@ export function teamCode(name: string): string {
 
 export { TeamMark };
 
-/** ▲2 / ▼1 / — movement since the previous round. */
-export function Change({ value }: { value: number | null }) {
-  if (value == null) {
-    return <span className="text-[11px] text-white/25" aria-label="No previous round">—</span>;
-  }
-  if (value === 0) {
-    return <span className="text-[11px] text-white/30" aria-label="No change">—</span>;
-  }
-  return (
-    <span
-      className={`inline-flex items-center gap-0.5 text-[11px] font-bold tabular-nums ${
-        value > 0 ? "text-[#34d399]" : "text-[#f87171]"
-      }`}
-      aria-label={`${Math.abs(value)} place${Math.abs(value) === 1 ? "" : "s"} ${value > 0 ? "gained" : "lost"}`}
-    >
-      <span aria-hidden="true">{value > 0 ? "▲" : "▼"}</span>
-      {Math.abs(value)}
-    </span>
-  );
-}
-
 // -------------------------------- surfaces ---------------------------------
 
 export function Panel({

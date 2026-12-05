@@ -113,10 +113,6 @@ export function trackedTmdbIds(
   return ids;
 }
 
-export function trackedMediaId(media: MediaSummary): number | null {
-  return trackedTmdbId(media);
-}
-
 export function episodeCode(episode: {
   seasonNumber: number;
   episodeNumber: number;
@@ -188,15 +184,6 @@ export function followingGroupFor({
   if (date.startsWith(month)) return "month";
   return "later";
 }
-
-export const FOLLOWING_GROUP_LABEL: Record<FollowingGroupKey, string> = {
-  today: "Airs today",
-  tomorrow: "Tomorrow",
-  week: "This week",
-  month: "Later this month",
-  later: "Later",
-  inactive: "On hiatus / Ended",
-};
 
 export const FOLLOWING_GROUP_ORDER: FollowingGroupKey[] = [
   "today",

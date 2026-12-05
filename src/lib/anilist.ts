@@ -26,6 +26,80 @@ const AL_ENDPOINT = "https://graphql.anilist.co";
 // One AniList request's network budget. Undici's connect timeout is 10s; a
 // dead or blocked CDN should cost the page about half that.
 const AL_TIMEOUT_MS = 5000;
+const AL_RELAY_TIMEOUT_MS = 10_000;
+
+// Cloudflare Worker egress is blocked by AniList, so the Worker sends the same
+// GraphQL request through the authenticated Supabase relay. Vercel/local keep
+// the direct endpoint: the relay is an optional Cloudflare-only transport, not
+// a replacement for the AniList queries or response mapping.
+const AL_RELAY_URL = process.env.ANILIST_RELAY_URL?.trim() ?? "";
+const AL_RELAY_SECRET = process.env.ANILIST_RELAY_SECRET?.trim() ?? "";
+
+function edgeCache(): Cache | null {
+  try {
+    const storage = (globalThis as typeof globalThis & {
+      caches?: { default?: Cache };
+    }).caches;
+    return storage?.default ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function alCacheKey(
+  query: string,
+  variables: Record<string, unknown>
+): Promise<Request | null> {
+  if (!AL_RELAY_URL) return null;
+  const cache = edgeCache();
+  if (!cache) return null;
+  try {
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(`${AL_RELAY_URL}\n${query}\n${JSON.stringify(variables)}`)
+    );
+    const hash = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0")
+    ).join("");
+    return new Request(`https://reelhouse.invalid/anilist/${hash}`);
+  } catch {
+    return null;
+  }
+}
+
+async function readAlCache<T>(key: Request): Promise<T | undefined> {
+  const cache = edgeCache();
+  if (!cache) return undefined;
+  try {
+    const hit = await cache.match(key);
+    if (!hit) return undefined;
+    const entry = (await hit.json()) as { expiresAt?: number; data?: T };
+    if (entry.expiresAt && entry.expiresAt > Date.now() && entry.data !== undefined) {
+      return entry.data;
+    }
+  } catch {
+    // A cache miss/parse failure must behave exactly like an uncached request.
+  }
+  return undefined;
+}
+
+async function writeAlCache<T>(key: Request, data: T, ttlSeconds: number): Promise<void> {
+  const cache = edgeCache();
+  if (!cache) return;
+  try {
+    await cache.put(
+      key,
+      new Response(JSON.stringify({ expiresAt: Date.now() + ttlSeconds * 1000, data }), {
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": `public, max-age=${Math.max(60, ttlSeconds)}`,
+        },
+      })
+    );
+  } catch {
+    // Cache writes are best-effort; never fail a catalog request over them.
+  }
+}
 
 /** AniList's genre vocabulary — the anime page's Genre dropdown. */
 export const ANILIST_GENRES = [
@@ -104,14 +178,43 @@ async function al<T>(
   variables: Record<string, unknown>,
   revalidate = 60 * 15
 ): Promise<T | null> {
+  if (AL_RELAY_URL && !AL_RELAY_SECRET) {
+    console.error("[anilist] ANILIST_RELAY_URL is set but ANILIST_RELAY_SECRET is missing");
+    return null;
+  }
+
+  const cacheKey = await alCacheKey(query, variables);
+  if (cacheKey) {
+    const cached = await readAlCache<T>(cacheKey);
+    if (cached !== undefined) return cached;
+  }
+
+  const useRelay = Boolean(AL_RELAY_URL);
+  const endpoint = useRelay ? AL_RELAY_URL : AL_ENDPOINT;
+  const timeout = useRelay ? AL_RELAY_TIMEOUT_MS : AL_TIMEOUT_MS;
+  const body = useRelay
+    ? { query, variables, ttlSeconds: revalidate }
+    : { query, variables };
+  const headers = {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    ...(useRelay ? { "x-reelhouse-relay-secret": AL_RELAY_SECRET } : {}),
+  };
   const post = (opts: Record<string, unknown>) =>
-    fetch(AL_ENDPOINT, {
+    fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ query, variables }),
-      signal: AbortSignal.timeout(AL_TIMEOUT_MS),
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeout),
       ...opts,
     });
+  const accept = async (res: Response): Promise<T | null> => {
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: T; errors?: unknown[] };
+    if (!json.data || json.errors) return null;
+    if (cacheKey) await writeAlCache(cacheKey, json.data, revalidate);
+    return json.data;
+  };
   const startedAt = Date.now();
   try {
     let res: Response;
@@ -121,11 +224,12 @@ async function al<T>(
       // One retry for network-level failures (DNS, connect/TLS timeouts), but
       // only when the first attempt failed fast. A request that already burned
       // the full timeout will not recover and would double the page's wait.
-      if (Date.now() - startedAt >= AL_TIMEOUT_MS - 500) return null;
+      if (Date.now() - startedAt >= timeout - 500) return null;
       res = await post({ next: { revalidate } });
     }
     // AniList rate-limits (30 req/min). One bounded retry covers cold passes
-    // where the chain walk fires several uncached queries back to back.
+    // where the chain walk fires several uncached queries back to back. The
+    // relay also caches and caps upstream calls, so this is a last resort.
     if (res.status === 429) {
       await new Promise((r) => setTimeout(r, 2000));
       res = await post({ next: { revalidate } });
@@ -136,15 +240,11 @@ async function al<T>(
       // one uncached attempt, then give up.
       if (res.status === 429 || res.status >= 500) {
         const retry = await post({ cache: "no-store" });
-        if (retry.ok) {
-          const json = (await retry.json()) as { data?: T; errors?: unknown[] };
-          return json.data && !json.errors ? json.data : null;
-        }
+        return await accept(retry);
       }
       return null;
     }
-    const json = (await res.json()) as { data?: T; errors?: unknown[] };
-    return json.data && !json.errors ? json.data : null;
+    return await accept(res);
   } catch {
     return null;
   }
@@ -382,9 +482,12 @@ export async function anilistBrowse(filters: BrowseFilters): Promise<AniListBrow
   }
   if (filters.year) {
     decls.push("$startDateGreater: FuzzyDateInt", "$startDateLess: FuzzyDateInt");
-    args.push("startDate_greater: $startDateGreater", "startDate_less: $startDateLess");
-    variables.startDateGreater = `${filters.year - 1}-12-31`;
-    variables.startDateLess = `${filters.year + 1}-01-01`;
+    // AniList's schema name is `startDate_lesser` (not `startDate_less`);
+    // the old spelling made every year-filtered anime browse fall back to TMDB.
+    args.push("startDate_greater: $startDateGreater", "startDate_lesser: $startDateLess");
+    // FuzzyDateInt is YYYYMMDD as an integer, not an ISO date string.
+    variables.startDateGreater = Number(`${filters.year - 1}1231`);
+    variables.startDateLess = Number(`${filters.year + 1}0101`);
   }
 
   const data = await al<{ Page: { pageInfo: { lastPage?: number }; media: AlMedia[] } }>(

@@ -146,7 +146,16 @@ function reloadOnceForChunkFailure(): void {
   window.location.reload();
 }
 
-export default function PageLoader() {
+export default function PageLoader({
+  showOverlay = true,
+}: {
+  /**
+   * The Cloudflare SPA renders route-specific skeletons and passes false. The
+   * navigation watchdog, chunk recovery and timers still run; only the dark
+   * full-screen wordmark plate is suppressed.
+   */
+  showOverlay?: boolean;
+} = {}) {
   const [visible, setVisible] = useState(false);
   const pathname = usePathname();
 
@@ -392,6 +401,8 @@ export default function PageLoader() {
     },
     [clearLoaderTimers, clearWatchdog]
   );
+
+  if (!showOverlay) return null;
 
   return (
     <div

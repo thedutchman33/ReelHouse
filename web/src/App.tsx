@@ -7,7 +7,8 @@ import LibrarySync from "@/components/auth/LibrarySync";
 import Navbar from "@/components/navigation/Navbar";
 import ToastHost from "@/components/common/ToastHost";
 import Footer from "@/components/common/Footer";
-import { RouterProvider, usePathname } from "./router";
+import RouteSkeleton from "./components/RouteSkeleton";
+import { RouterProvider, useNavigationKey, usePathname } from "./router";
 import { matchRoute } from "./routes";
 import { titleForRoute, usePageTitle } from "./lib/page-title";
 
@@ -49,6 +50,7 @@ const misc = {
 
 function RouteView() {
   const pathname = usePathname();
+  const navigationKey = useNavigationKey();
   const match = matchRoute(pathname);
   usePageTitle(titleForRoute(match));
 
@@ -129,15 +131,10 @@ function RouteView() {
   }
 
   return (
-    <Suspense
-      fallback={
-        <div className="container-rh py-20">
-          <div className="h-4 w-40 animate-pulse rounded bg-white/10" />
-          <div className="mt-4 h-4 w-64 animate-pulse rounded bg-white/5" />
-        </div>
-      }
-    >
-      {element}
+    <Suspense fallback={<RouteSkeleton match={match} />}>
+      <div key={navigationKey} className="contents">
+        {element}
+      </div>
     </Suspense>
   );
 }
@@ -153,12 +150,14 @@ export default function App() {
     <RouterProvider>
       <AuthProvider>
         <BootSplash />
-        <PageLoader />
+        {/* The SPA shows route-shaped skeletons; the old full-screen wordmark
+            overlay would cover them (and the shell is not remounted any more). */}
+        <PageLoader showOverlay={false} />
         <ResourceHints />
         <LibrarySync />
         <Navbar />
         <ToastHost />
-        <main className="flex-1 pt-[var(--rh-nav-h)]">
+        <main className="min-h-[100dvh] flex-1 pt-[var(--rh-nav-h)]">
           <RouteView />
         </main>
         <Footer />

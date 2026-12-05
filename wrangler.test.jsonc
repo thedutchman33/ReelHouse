@@ -29,6 +29,10 @@
   "workers_dev": true,
   "preview_urls": false,
   "vars": {
-    "SITE_URL": "https://reelhouse-cf-test.ry2287616.workers.dev"
+    "SITE_URL": "https://reelhouse-cf-test.ry2287616.workers.dev",
+    // AniList blocks Cloudflare Worker egress; the Worker calls the
+    // authenticated Supabase relay. Set ANILIST_RELAY_SECRET with
+    // `wrangler secret put` (or `wrangler secret bulk .dev.vars`).
+    "ANILIST_RELAY_URL": "https://zhttohwjhtrrtsxnqsqs.supabase.co/functions/v1/anilist-relay"
   }
 }

@@ -374,28 +374,6 @@ async function liveMonth(month: string): Promise<CalendarMonthData> {
   return { month, items, counts: countByKind(items) };
 }
 
-/**
- * Episodes in one month for the viewer's tracked series. The public calendar
- * only budget-loads its top airing shows, so a followed show outside that list
- * would otherwise have no dates in the calendar (the reference fetches every
- * tracked series separately for this reason).
- */
-export async function getTrackedCalendarEpisodes(
-  month: string,
-  ids: number[]
-): Promise<CalendarRelease[]> {
-  if (!TMDB_KEY) return [];
-  const trackedIds = [...new Set(ids)]
-    .filter((id) => Number.isInteger(id) && id > 0)
-    .slice(0, MAX_TRACKED_CALENDAR_IDS);
-  if (trackedIds.length === 0) return [];
-
-  const groups = await mapWithConcurrency(trackedIds, 6, (id) =>
-    episodesForShow(id, month, true)
-  );
-  return sortCalendarItems(dedupe(groups.flat()));
-}
-
 function trackedEpisodeInfo(raw: any): TrackedEpisodeInfo | null {
   const airDate = typeof raw?.air_date === "string" ? raw.air_date : "";
   const seasonNumber = Number(raw?.season_number);

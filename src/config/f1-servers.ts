@@ -37,7 +37,7 @@ export const F1_SERVERS: readonly F1ServerConfig[] = [
     // Default server. The event page frames Trendy48 → Gistero → Ehgembxe,
     // which resolves the live Sky Sports F1 token inside the frame; framing
     // the inner Trendy48 URL directly is refused outside Trend8's own pages.
-    url: "https://pijirege.st/event/m-f1-qatar-gp",
+    url: "https://pijirege.st/event/m-f1-abu-dhabi-gp",
     priority: 90,
   },
   {

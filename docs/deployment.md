@@ -29,6 +29,8 @@ a mock catalog with `localStorage`, no setup required. Keep real values in
 | `NEXT_PUBLIC_SUPABASE_URL` | Auth + persistence | Browser-exposed by design. Blank → anonymous `localStorage` mode. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Auth + persistence | Browser-safe (protected by RLS). |
 | `SUPABASE_SERVICE_ROLE_KEY` | Privileged server tasks | Server-only, optional. **Bypasses RLS — never set as `NEXT_PUBLIC_`.** |
+| `ANILIST_RELAY_URL` | Cloudflare → AniList transport | Optional. Set only on Cloudflare to the deployed `anilist-relay` function URL; Vercel/local keep calling AniList directly. |
+| `ANILIST_RELAY_SECRET` | Authenticates the relay | Server-only. Must match the Supabase Edge Function secret. Never expose to the browser. |
 | `REDIS_URL` | Scale-out cache | Optional; built-in Next.js Data Cache used otherwise. |
 
 > Video providers and cricket servers are **not** environment variables. They are
@@ -63,6 +65,27 @@ The data/auth/RLS layer is already provisioned and validated end-to-end (see
 4. Leave `SUPABASE_SERVICE_ROLE_KEY` unset unless a privileged server task needs it.
 
 With those blank, the app runs anonymously on `localStorage` (Phase 1 behavior).
+
+### 4.0 AniList relay (Cloudflare only)
+
+AniList blocks most Cloudflare Worker egress at the IP level. The Worker therefore
+sends the existing GraphQL queries through `supabase/functions/anilist-relay`,
+which runs on Supabase's Edge Runtime and calls the official
+`https://graphql.anilist.co` endpoint. Vercel and local development keep using
+AniList directly; this is a transport fallback, not a different data model.
+
+```bash
+supabase functions deploy anilist-relay --remote=<reelhouse-project-ref> --use-api --no-verify-jwt
+supabase secrets set ANILIST_RELAY_SECRET=<random-server-secret> --remote=<reelhouse-project-ref>
+# Cloudflare Worker (test and production):
+wrangler secret put ANILIST_RELAY_SECRET
+```
+
+Set `ANILIST_RELAY_URL` in the Worker vars (already present in both wrangler
+configs). The function rejects requests without the shared secret, accepts only
+AniList GraphQL queries (no mutations), validates variables, caches successful
+responses, and keeps upstream calls below AniList's 30/minute limit. It is not a
+general-purpose HTTP proxy.
 
 ## 4.1 `SITE_URL` — required behind a proxy or CDN (AWS Amplify, Cloudflare, …)
 

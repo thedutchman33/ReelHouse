@@ -39,16 +39,22 @@ export async function GET() {
       }
     }
 
-    // Cloudinary is happy to answer many small HEAD requests, but keep the
-    // fan-out modest so a cold route never opens the whole set at once.
+    // Workers Free allows 50 subrequests per invocation. The four directory
+    // fetches above are fixed; every HEAD below shares one hard budget, since a
+    // player can offer more than one candidate URL. The previous unbounded
+    // queue hit Cloudflare error 1101 on a cold route.
+    const MAX_PHOTO_PROBES = 32;
     const verified: [string, string][] = [];
     const queue = [...candidates];
+    let probesLeft = MAX_PHOTO_PROBES;
     await Promise.all(
-      Array.from({ length: Math.min(8, queue.length) }, async () => {
-        while (queue.length > 0) {
+      Array.from({ length: Math.min(6, queue.length) }, async () => {
+        while (queue.length > 0 && probesLeft > 0) {
           const [name, urls] = queue.shift()!;
           for (const imageUrl of urls) {
-            if (await iccPlayerImageExists(imageUrl)) {
+            if (probesLeft <= 0) break;
+            probesLeft -= 1;
+            if (await iccPlayerImageExists(imageUrl).catch(() => false)) {
               verified.push([name, imageUrl]);
               break;
             }

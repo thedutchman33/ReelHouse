@@ -85,11 +85,6 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-export function getSettings(): AppSettings {
-  ensureLoaded();
-  return cache;
-}
-
 export function updateSettings(patch: Partial<AppSettings>): void {
   ensureLoaded();
   cache = { ...cache, ...patch };

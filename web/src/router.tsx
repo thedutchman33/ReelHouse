@@ -14,11 +14,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type AnchorHTMLAttributes,
   type ReactNode,
   type Ref,
 } from "react";
+import { prefetchApi } from "./lib/api";
 
 export interface RouterState {
   pathname: string;
@@ -27,6 +29,11 @@ export interface RouterState {
 }
 
 interface RouterContextValue extends RouterState {
+  /**
+   * Changes on every navigation. Route views key on this so navigating from
+   * /movie/1 to /movie/2 remounts the page without remounting the app shell.
+   */
+  navigationKey: number;
   navigate: (href: string, options?: { replace?: boolean; scroll?: boolean }) => void;
   back: () => void;
   prefetch: (href: string) => void;
@@ -100,17 +107,11 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<RouterContextValue>(
-    () => ({ ...state, navigate, back, prefetch }),
-    [state, navigate, back, prefetch]
+    () => ({ ...state, navigationKey: nonce, navigate, back, prefetch }),
+    [state, nonce, navigate, back, prefetch]
   );
 
-  return (
-    <RouterContext.Provider value={value}>
-      <div key={nonce} className="contents">
-        {children}
-      </div>
-    </RouterContext.Provider>
-  );
+  return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;
 }
 
 function useRouterContext(): RouterContextValue {
@@ -121,6 +122,10 @@ function useRouterContext(): RouterContextValue {
 
 export function usePathname(): string {
   return useRouterContext().pathname;
+}
+
+export function useNavigationKey(): number {
+  return useRouterContext().navigationKey;
 }
 
 export function useSearchParams(): URLSearchParams {
@@ -172,18 +177,60 @@ type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
  * no-JS all behave), and upgrades plain left-clicks to client-side navigation.
  * Modified clicks and external URLs are deliberately left to the browser.
  */
+/** The JSON endpoint for a two-segment detail URL, or null. */
+function mediaApiPath(href: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const url = new URL(href, window.location.origin);
+    if (url.origin !== window.location.origin) return null;
+    const match = /^\/(movie|tv|anime)\/([^/?#]+)\/?$/.exec(url.pathname);
+    return match
+      ? `/api/media/${match[1]}/${decodeURIComponent(match[2])}`
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Link({
   href,
   prefetch,
   replace,
   scroll,
   onClick,
+  onMouseEnter,
+  onMouseLeave,
+  onFocus,
+  onBlur,
+  onPointerDown,
   target,
   ref,
   ...rest
 }: LinkProps) {
   const { navigate, prefetch: warm } = useRouterContext();
+  const dataPrefetchTimer = useRef<number | null>(null);
 
+  const cancelDataPrefetch = useCallback(() => {
+    if (dataPrefetchTimer.current !== null) {
+      window.clearTimeout(dataPrefetchTimer.current);
+      dataPrefetchTimer.current = null;
+    }
+  }, []);
+
+  const warmDetailData = useCallback(
+    (delay = 120) => {
+      const path = mediaApiPath(href);
+      if (!path) return;
+      cancelDataPrefetch();
+      dataPrefetchTimer.current = window.setTimeout(() => {
+        dataPrefetchTimer.current = null;
+        prefetchApi(path);
+      }, delay);
+    },
+    [href, cancelDataPrefetch]
+  );
+
+  useEffect(() => () => cancelDataPrefetch(), [cancelDataPrefetch]);
   useEffect(() => {
     if (prefetch) warm(href);
   }, [prefetch, href, warm]);
@@ -193,6 +240,26 @@ export function Link({
       href={href}
       ref={ref}
       target={target}
+      onMouseEnter={(event) => {
+        onMouseEnter?.(event);
+        warmDetailData();
+      }}
+      onMouseLeave={(event) => {
+        onMouseLeave?.(event);
+        cancelDataPrefetch();
+      }}
+      onFocus={(event) => {
+        onFocus?.(event);
+        warmDetailData(0);
+      }}
+      onBlur={(event) => {
+        onBlur?.(event);
+        cancelDataPrefetch();
+      }}
+      onPointerDown={(event) => {
+        onPointerDown?.(event);
+        warmDetailData(0);
+      }}
       onClick={(event) => {
         onClick?.(event);
         if (event.defaultPrevented) return;

@@ -202,6 +202,3 @@ export default function SubtitleAppearance({
     </div>
   );
 }
-
-// Re-export so the orchestrator can reset to a known baseline.
-export { DEFAULT_APPEARANCE };

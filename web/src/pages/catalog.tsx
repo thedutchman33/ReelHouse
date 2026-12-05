@@ -25,6 +25,7 @@ import type { PlaybackPlan } from "@/lib/playback/types";
 import { HOME_ROW_KEYS } from "@/lib/home-rows";
 import { apiGet, useApi } from "../lib/api";
 import { usePageTitle } from "../lib/page-title";
+import { DetailSkeleton, WatchSkeleton } from "../components/RouteSkeleton";
 import { NotFoundView } from "./misc";
 
 const ROW_EYEBROWS: Record<string, string> = {
@@ -52,8 +53,13 @@ interface HeroPayload {
 }
 
 export function HomePage() {
-  const { data, loading } = useApi<HomePayload>("/api/home");
-  const { data: heroData } = useApi<HeroPayload>("/api/home/hero");
+  const [attempt, setAttempt] = useState(0);
+  const { data, loading, error } = useApi<HomePayload>("/api/home", attempt);
+  const {
+    data: heroData,
+    loading: heroLoading,
+    error: heroError,
+  } = useApi<HeroPayload>("/api/home/hero", attempt);
   const [hero, setHero] = useState<MediaSummary[]>([]);
   const [rows, setRows] = useState<RowType[]>([]);
 
@@ -130,7 +136,27 @@ export function HomePage() {
     };
   }, [rows]);
 
-  if (loading || !data || !hero.length) {
+  if (loading || heroLoading || !data || !hero.length) {
+    if (!loading && !heroLoading && (error || heroError || !heroData?.items.length)) {
+      return (
+        <div className="container-rh flex min-h-[70vh] flex-col items-center justify-center py-24 text-center">
+          <p className="eyebrow">Reelhouse</p>
+          <h1 className="mt-2 font-display text-4xl uppercase tracking-wide text-white sm:text-5xl">
+            The projector stalled
+          </h1>
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
+            We could not load the catalogue. Check your connection and try again.
+          </p>
+          <button
+            type="button"
+            onClick={() => setAttempt((value) => value + 1)}
+            className="btn-primary mt-6"
+          >
+            Try again
+          </button>
+        </div>
+      );
+    }
     return (
       <div className="container-rh py-24">
         <div className="h-8 w-56 animate-pulse rounded bg-white/10" />
@@ -192,9 +218,26 @@ export function HomePage() {
   );
 }
 
+/**
+ * The Cloudflare bundle cannot resolve browse providers through the server-only
+ * TMDB helper, so fetch the same provider directory the home page and /ott use
+ * and pass it into the shared browse shell. The empty first value keeps the
+ * page rendering while that small request is in flight.
+ */
+function BrowseRoute(props: {
+  type: "all" | "movie" | "tv" | "anime";
+  title: string;
+  subtitle: string;
+}) {
+  const { data } = useApi<{
+    providers: { id: number; name: string; logoUrl: string }[];
+  }>("/api/ott");
+  return <BrowseView {...props} providers={data?.providers ?? []} />;
+}
+
 export function MoviesPage() {
   return (
-    <BrowseView
+    <BrowseRoute
       type="movie"
       title="Movies"
       subtitle="Films only - filter by genre, decade, age rating, runtime and more."
@@ -204,7 +247,7 @@ export function MoviesPage() {
 
 export function TvShowsPage() {
   return (
-    <BrowseView
+    <BrowseRoute
       type="tv"
       title="TV Shows"
       subtitle="Series only - filter by genre, decade, age rating, language and more."
@@ -214,7 +257,7 @@ export function TvShowsPage() {
 
 export function AnimePage() {
   return (
-    <BrowseView
+    <BrowseRoute
       type="anime"
       title="Anime"
       subtitle="Japanese animation - films and series together, filter by genre, decade and sort order."
@@ -224,7 +267,7 @@ export function AnimePage() {
 
 export function BrowsePage() {
   return (
-    <BrowseView
+    <BrowseRoute
       type="all"
       title="Browse"
       subtitle="Films and series together - filter by type, genre, decade, age rating, language and more."
@@ -239,17 +282,6 @@ export function SearchPage() {
   return <SearchClient initialQuery={query} />;
 }
 
-/** Shared first-load placeholder: the same shape Next's loading.tsx showed. */
-function DetailLoading() {
-  return (
-    <div className="container-rh py-24">
-      <div className="h-10 w-2/3 max-w-xl animate-pulse rounded bg-white/10" />
-      <div className="mt-4 h-4 w-40 animate-pulse rounded bg-white/5" />
-      <div className="mt-8 aspect-video w-full animate-pulse rounded-xl bg-white/5" />
-    </div>
-  );
-}
-
 export function DetailPage({ type, id }: { type: string; id: string }) {
   const { data, error, loading } = useApi<Media>(`/api/media/${type}/${id}`);
   usePageTitle(data ? `${data.title} | REELHOUSE` : null);
@@ -259,7 +291,7 @@ export function DetailPage({ type, id }: { type: string; id: string }) {
   const { data: moctale } = useApi<Parameters<typeof DetailContent>[0]["moctale"]>(
     data ? `/api/moctale/snapshot?type=${type}&id=${id}` : null
   );
-  if (loading) return <DetailLoading />;
+  if (loading) return <DetailSkeleton />;
   if (error || !data) return <NotFoundView />;
   return (
     <div className="red-accent">
@@ -283,7 +315,7 @@ export function WatchPage({ type, id }: { type: string; id: string }) {
   );
 
   if (error) return <NotFoundView />;
-  if (!media || !plan) return <DetailLoading />;
+  if (!media || !plan) return <WatchSkeleton />;
 
   const summary: MediaSummary = {
     id: media.id,

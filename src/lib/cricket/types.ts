@@ -6,14 +6,6 @@ export type Gender = "men" | "women";
 export type MatchFormat = "Test" | "ODI" | "T20I";
 export type MatchStatus = "upcoming" | "live" | "completed";
 
-export const FORMATS: MatchFormat[] = ["Test", "ODI", "T20I"];
-
-export const FORMAT_LABELS: Record<MatchFormat, string> = {
-  Test: "Test",
-  ODI: "ODI",
-  T20I: "T20I",
-};
-
 export interface CricketTeam {
   id: string;
   name: string;

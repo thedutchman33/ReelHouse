@@ -284,16 +284,6 @@ export function markPlaybackStarted(input: {
   if (serverEnabled) void pushProgress(entry);
 }
 
-export function removeProgress(key: string): void {
-  ensureLoaded();
-  const entry = cache.progress[key];
-  if (!entry) return;
-  const progress = { ...cache.progress };
-  delete progress[key];
-  commit({ ...cache, progress });
-  if (serverEnabled) void deleteProgressRemote(entry);
-}
-
 /**
  * Remove EVERY record of one title from history (all its episodes). The
  * history list shows one row per title, so its remove action is per-title too
@@ -457,12 +447,6 @@ export function refreshTrackedSnapshot(item: MediaSummary): void {
   const entry: TrackedEntry = { ...existing, media };
   commit({ ...cache, tracked: { ...cache.tracked, [item.id]: entry } });
   if (serverEnabled) void pushTracked(entry);
-}
-
-/** Non-reactive lookup for event handlers. */
-export function isTracked(mediaId: string): boolean {
-  ensureLoaded();
-  return cache.tracked[mediaId] !== undefined;
 }
 
 // -------------------------------- catalogs ---------------------------------
@@ -884,11 +868,6 @@ export function useTracked(): TrackedEntry[] {
 export function useIsTracked(mediaId: string): boolean {
   const { tracked } = useLibrary();
   return useMemo(() => tracked[mediaId] !== undefined, [tracked, mediaId]);
-}
-
-export function useTrackedCount(): number {
-  const { tracked } = useLibrary();
-  return Object.keys(tracked).length;
 }
 
 export function useCatalogs(): Catalog[] {

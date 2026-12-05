@@ -17,7 +17,7 @@
 
 declare const caches: { default: Cache };
 
-const CACHE_ORIGIN = "https://reelhouse.cache";
+const CACHE_ORIGIN = "https://reelhouse.cache.v2";
 
 /** Header we stamp on a stored response so we can age it ourselves. */
 const STORED_AT = "x-rh-cached-at";
@@ -45,7 +45,9 @@ export function cacheKeyFor(request: Request): Request {
 function isPubliclyCacheable(response: Response): boolean {
   const cc = response.headers.get("Cache-Control") ?? "";
   if (/\bno-store\b|\bprivate\b/i.test(cc)) return false;
-  return response.status === 200 || response.status === 404;
+  // Never persist a 404: an upstream AniList/transient failure is also a 404
+  // here, and caching it would hide a recovered title for the full TTL.
+  return response.status === 200;
 }
 
 /**
@@ -132,6 +134,10 @@ export function json(
       "Cache-Control",
       `public, max-age=${init.ttl}, s-maxage=${init.ttl}, stale-while-revalidate=${init.stale ?? 0}`
     );
+  } else if ((init.status ?? 200) >= 400) {
+    // A transient upstream failure must not stick in the browser. Only 200s
+    // are stored at the edge; this closes the same hole in browser caches.
+    headers.set("Cache-Control", "no-store");
   }
   headers.set("X-RH-Cache", "MISS");
   return new Response(JSON.stringify(body), { status: init.status ?? 200, headers });

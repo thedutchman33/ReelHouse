@@ -176,12 +176,6 @@ export function detailTrailerOptions(
   return [];
 }
 
-export const TRAILER_KIND_OPTIONS: { value: TrailerKind; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "movie", label: "Movies" },
-  { value: "tv", label: "Series" },
-];
-
 /** The feed's Topics popup. Multi-select is an OR, like Moctale's spaces feed. */
 export type TrailerTopic = "movie" | "tv" | "anime" | "official";
 

@@ -89,13 +89,6 @@ export function paceLaps(row: F1ResultRow2): TimedLap[] {
   return timed.filter((l) => l.time <= best * 1.07);
 }
 
-export function median(values: number[]): number | null {
-  if (!values.length) return null;
-  const s = [...values].sort((a, b) => a - b);
-  const mid = s.length >> 1;
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
-}
-
 function sectorBests(row: F1ResultRow2) {
   let s1 = Infinity;
   let s2 = Infinity;

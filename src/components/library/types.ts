@@ -24,11 +24,3 @@ export const DEFAULT_LIBRARY_FILTERS: LibraryFilterState = {
 export function catalogKey(id: string): `catalog:${string}` {
   return `catalog:${id}`;
 }
-
-export function isCatalogKey(key: CollectionKey): key is `catalog:${string}` {
-  return key.startsWith("catalog:");
-}
-
-export function catalogIdFromKey(key: `catalog:${string}`): string {
-  return key.slice("catalog:".length);
-}
