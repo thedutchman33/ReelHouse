@@ -54,14 +54,19 @@ const FAQ = [
     link: { href: "#platforms", label: "See platform requirements" },
   },
   {
-    q: "Can I move my library into ReVibe?",
+    q: "Can I import my Spotify playlists?",
     body:
-      "Yes. Sign in on your phone or desktop and your playlists, saved albums, liked songs and playback position sync across every device you use.",
+      "Yes. Paste a public Spotify playlist link without signing in, or sign in on Spotify’s own page to pull your playlists and liked songs. Every track is matched against the catalog before it lands in your library.",
+  },
+  {
+    q: "What happens when a track doesn’t match?",
+    body:
+      "Confident matches import automatically. Uncertain ones are held for your review, so you can approve the right version or skip the track instead of adding the wrong song.",
   },
   {
     q: "Do I need an account to listen?",
     body:
-      "No. ReVibe plays without signing in. Sign in only when you want your library, queue and playback position to follow you between devices.",
+      "No. ReVibe plays without signing in. A Spotify sign-in is optional and only used to pull your playlists and liked songs; you can also import a public link without one.",
   },
   {
     q: "Is ReVibe free?",
@@ -457,7 +462,7 @@ export default function ReVibePage() {
                   <h3>Your playlists, one link away</h3>
                   <p>
                     Paste a public playlist link, or sign in to pull your playlists and
-                    liked songs. Importing is metadata-only — playback stays in Revibe.
+                    liked songs. Importing is metadata-only — playback stays in ReVibe.
                   </p>
                 </div>
               </article>
@@ -536,6 +541,51 @@ export default function ReVibePage() {
                 </div>
               </article>
             </div>
+          </div>
+        </section>
+
+        <section id="import" className="import" aria-labelledby="import-title">
+          <div className="container">
+            <header className="import__heading">
+              <p className="import__eyebrow">Spotify import</p>
+              <h2 id="import-title">From Spotify to ReVibe</h2>
+              <p>
+                Three steps, no playback hand-off. Bring the playlists you already
+                built and keep listening in ReVibe.
+              </p>
+            </header>
+            <ol className="import__steps">
+              <li className="import__step">
+                <span className="import__number" aria-hidden="true">
+                  01
+                </span>
+                <h3>Paste a link</h3>
+                <p>
+                  Drop in a public Spotify playlist link. ReVibe reads the track list
+                  and queues it for matching — no sign-in needed.
+                </p>
+              </li>
+              <li className="import__step">
+                <span className="import__number" aria-hidden="true">
+                  02
+                </span>
+                <h3>Or sign in</h3>
+                <p>
+                  Sign in on Spotify’s own page to pull your playlists and liked
+                  songs. Importing is metadata-only; playback stays in ReVibe.
+                </p>
+              </li>
+              <li className="import__step">
+                <span className="import__number" aria-hidden="true">
+                  03
+                </span>
+                <h3>Review the matches</h3>
+                <p>
+                  Confident matches import automatically. Uncertain tracks wait for
+                  your review, so the wrong song never lands in your library.
+                </p>
+              </li>
+            </ol>
           </div>
         </section>
 
