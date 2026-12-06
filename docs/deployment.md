@@ -270,11 +270,21 @@ down.
 ### Automatic deploys
 
 `.github/workflows/deploy-worker.yml` runs `npm ci` → `npm run build:cf` →
-`npx wrangler deploy` on every push to `main`. It needs two repository secrets:
+`npx wrangler versions upload` → `npx wrangler versions deploy` on every push to
+`main`. The version pair is deliberate: a plain `wrangler deploy` also
+reconciles zone routes, so a token without zone-scoped Workers Routes access
+fails after the script upload with `No access to the specified resource`.
+Versions deploy the script and assets without touching routes or custom domains.
 
-- `CLOUDFLARE_API_TOKEN` — Workers Scripts:Edit, Workers Routes:Edit,
-  Account Settings:Read, Zone:Read (scoped to `reelhouse.me`)
+Repository secrets:
+
+- `CLOUDFLARE_API_TOKEN` — Workers Scripts:Edit and Account Settings:Read
 - `CLOUDFLARE_ACCOUNT_ID` — `760f3dae77a7a0bca78ddbde6526ce0d`
+
+Route, custom-domain and cron changes are applied separately with
+`npx wrangler triggers deploy` using a zone-scoped credential (or a local
+`wrangler deploy`, which runs both steps). The site's custom domains are already
+attached, so normal code deploys leave them in place.
 
 ### Rollback
 
