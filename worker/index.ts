@@ -33,7 +33,7 @@ import {
 import { livePlan, ottCatalog, ottIndex } from "./api/ott";
 import { h2h, player, roster, teamH2H } from "./api/cricket-stats";
 
-import { cachedResponse, json, withinCounter } from "./lib/cache";
+import { cachedResponse, json } from "./lib/cache";
 import { SECURITY_HEADERS } from "./lib/headers";
 import { drainSetCookies, runWithRequest } from "./shims/next-headers";
 
@@ -70,19 +70,6 @@ function secure(response: Response): Response {
 
 /** Paths that must never consume the visitor's API allowance. */
 const RATE_LIMIT_EXEMPT = new Set(["/api/health"]);
-/** Keep in sync with the `ratelimits` block in wrangler.jsonc. */
-const RATE_LIMIT_MAX = 200;
-const RATE_LIMIT_WINDOW_SECONDS = 60;
-
-function rateLimitResponse(): Response {
-  return json(
-    { error: "rate_limited", retryAfter: RATE_LIMIT_WINDOW_SECONDS },
-    {
-      status: 429,
-      headers: { "Retry-After": String(RATE_LIMIT_WINDOW_SECONDS) },
-    }
-  );
-}
 
 /**
  * Free-plan abuse guard for /api/*.
@@ -103,27 +90,18 @@ async function rateLimited(
   const ip = request.headers.get("cf-connecting-ip");
   if (!ip) return null;
 
-  // Cache API counter first: the binding is allowed to be approximate, and at
-  // some locations it never rejects at all, so this is the guard that actually
-  // returns 429 for a sustained burst.
-  const allowed = await withinCounter(
-    "api",
-    ip,
-    RATE_LIMIT_MAX,
-    RATE_LIMIT_WINDOW_SECONDS
-  );
-  if (!allowed) return rateLimitResponse();
-
-  if (limiter) {
-    try {
-      const { success } = await limiter.limit({ key: ip });
-      if (!success) return rateLimitResponse();
-    } catch (error) {
-      console.error("rate limiter failed:", error);
-    }
+  try {
+    const { success } = await limiter.limit({ key: ip });
+    if (success) return null;
+  } catch (error) {
+    console.error("rate limiter failed:", error);
+    return null;
   }
 
-  return null;
+  return json(
+    { error: "rate_limited", retryAfter: 60 },
+    { status: 429, headers: { "Retry-After": "60" } }
+  );
 }
 
 async function handleApi(
