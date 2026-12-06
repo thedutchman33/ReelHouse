@@ -20,6 +20,8 @@ import {
   monthForOffset,
   parseMonthOffset,
   resolveSelectedDate,
+  sortCalendarItems,
+  type CalendarRelease,
 } from "@/lib/calendar";
 import MediaGrid from "@/components/media/MediaGrid";
 import OttLogo from "@/components/ott/OttLogo";
@@ -28,7 +30,7 @@ import PlaybackContainer from "@/components/playback/PlaybackContainer";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/player/icons";
 import { placeholderArt } from "@/lib/utils";
 import { useSearchParams, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import type { MediaSummary, PlaybackServer } from "@/types";
 import { Link } from "../router";
 import { useApi } from "../lib/api";
@@ -217,7 +219,7 @@ export function MyListPage({ collection }: { collection?: string }) {
 
 interface CalendarData {
   month: ReturnType<typeof monthForOffset>;
-  items: unknown[];
+  items: CalendarRelease[];
   counts: { all: number; movies: number; series: number; episodes: number };
 }
 
@@ -474,11 +476,46 @@ export function CalendarPage() {
   const filter = filterFromType(params.get("type") ?? undefined);
   const view = params.get("view") === "tracking" ? "tracking" : "calendar";
   const { data } = useApi<CalendarData>(`/api/release-calendar?m=${monthOffset}`);
+  // CALENDAR_EPISODE_PARTS is 2: hooks cannot loop, so the two slices are
+  // explicit. They run in parallel with the base, and the view merges them as
+  // they land instead of waiting for one 24-show payload.
+  const { data: episodesA } = useApi<CalendarData>(
+    `/api/release-calendar/episodes?m=${monthOffset}&part=1`
+  );
+  const { data: episodesB } = useApi<CalendarData>(
+    `/api/release-calendar/episodes?m=${monthOffset}&part=2`
+  );
+
+  const merged = useMemo<CalendarData | null>(() => {
+    if (!data) return null;
+    const seen = new Set<string>();
+    const items = sortCalendarItems(
+      [
+        ...data.items,
+        ...(episodesA?.items ?? []),
+        ...(episodesB?.items ?? []),
+      ].filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      })
+    );
+    return {
+      month: data.month,
+      items,
+      counts: {
+        all: items.length,
+        movies: items.filter((item) => item.kind === "movie").length,
+        series: items.filter((item) => item.kind === "series").length,
+        episodes: items.filter((item) => item.kind === "episode").length,
+      },
+    };
+  }, [data, episodesA, episodesB]);
 
   const initial: CalendarData =
-    view === "tracking" || !data
+    view === "tracking" || !merged
       ? { month, items: [], counts: { all: 0, movies: 0, series: 0, episodes: 0 } }
-      : data;
+      : merged;
 
   return (
     <CalendarView

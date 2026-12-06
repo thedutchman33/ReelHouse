@@ -26,6 +26,7 @@ import {
 import {
   games,
   releaseCalendar,
+  releaseCalendarEpisodes,
   releaseWeek,
   watchPlan,
 } from "./api/sections";
@@ -92,7 +93,8 @@ async function rateLimited(
   try {
     const { success } = await limiter.limit({ key: ip });
     if (success) return null;
-  } catch {
+  } catch (error) {
+    console.error("rate limiter failed:", error);
     return null;
   }
 
@@ -110,7 +112,12 @@ async function handleApi(
 ): Promise<Response> {
   const { pathname } = url;
 
-  if (pathname === "/api/health") return health();
+  if (pathname === "/api/health") {
+    return health({
+      ratelimit: Boolean(env.API_RATE_LIMITER),
+      clientIp: Boolean(request.headers.get("cf-connecting-ip")),
+    });
+  }
   if (pathname === "/api/home") return home(request, ctx);
   if (pathname === "/api/home/hero") return hero(request, ctx);
   if (pathname === "/api/home/hero-art") return heroArtBatch(request, ctx, url);
@@ -127,6 +134,9 @@ async function handleApi(
   if (pathname === "/api/games") return games(request, ctx);
   if (pathname === "/api/release-week") return releaseWeek(request, ctx);
   if (pathname === "/api/release-calendar") return releaseCalendar(request, ctx);
+  if (pathname === "/api/release-calendar/episodes") {
+    return releaseCalendarEpisodes(request, ctx);
+  }
   if (pathname === "/api/watch-plan") return watchPlan(request, ctx);
   if (pathname === "/api/ott") return ottIndex(request, ctx);
   if (pathname === "/api/live-plan") return livePlan(request, ctx);

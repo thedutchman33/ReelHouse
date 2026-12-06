@@ -4,6 +4,13 @@
 
 export type CalendarKind = "movie" | "series" | "episode";
 
+/**
+ * The Worker builds a month's episodes in this many requests. Each show costs
+ * up to three TMDB reads, so one invocation for all 24 shows would pass the
+ * Free plan's 50-subrequest cap (and the cache write with it).
+ */
+export const CALENDAR_EPISODE_PARTS = 2;
+
 /** UI filter. "tracking" is resolved client-side from the viewer's follows. */
 export type CalendarFilter =
   | "all"

@@ -8,6 +8,7 @@ import type {
   CalendarRelease,
 } from "@/lib/calendar";
 import {
+  CALENDAR_EPISODE_PARTS,
   monthKey,
   monthLabel,
   parseMonthKey,
@@ -276,14 +277,15 @@ function mockMonth(month: string): CalendarMonthData {
   return { month, items: sorted, counts: countByKind(sorted) };
 }
 
-async function liveMonth(month: string): Promise<CalendarMonthData> {
+/** Movies and series premiering in the month — the cheap part of the payload. */
+async function liveBase(month: string): Promise<CalendarMonthData> {
   const { start, end } = monthBounds(month);
   const pages = Array.from(
     { length: PAGES_PER_KIND },
     (_, index) => index + 1
   );
 
-  const [moviePages, seriesPages, airingPages] = await Promise.all([
+  const [moviePages, seriesPages] = await Promise.all([
     Promise.all(
       pages.map((page) =>
         tmdb("/discover/movie", {
@@ -303,19 +305,6 @@ async function liveMonth(month: string): Promise<CalendarMonthData> {
           "first_air_date.gte": start,
           "first_air_date.lte": end,
           "without_genres": SERIES_WITHOUT_GENRES,
-          sort_by: "popularity.desc",
-          include_adult: "false",
-          language: "en-US",
-          page: String(page),
-        })
-      )
-    ),
-    Promise.all(
-      pages.map((page) =>
-        tmdb("/discover/tv", {
-          "air_date.gte": start,
-          "air_date.lte": end,
-          "without_genres": EPISODES_WITHOUT_GENRES,
           sort_by: "popularity.desc",
           include_adult: "false",
           language: "en-US",
@@ -348,10 +337,45 @@ async function liveMonth(month: string): Promise<CalendarMonthData> {
       )
   );
 
-  // Discover's air_date query returns shows. For the top 24, load the seasons
-  // holding their latest and next episodes and group every episode by air date.
-  // The seasons are loaded even when the adjacent episode falls in another
-  // month: their runs can still contain episodes in the month being viewed.
+  const items = sortCalendarItems(dedupe([...movies, ...series]));
+  return { month, items, counts: countByKind(items) };
+}
+
+/**
+ * One slice of the month's episode entries.
+ *
+ * Discover's air_date query returns shows. For the top 24, load the seasons
+ * holding their latest and next episodes and group every episode by air date.
+ * The seasons are loaded even when the adjacent episode falls in another
+ * month: their runs can still contain episodes in the month being viewed.
+ *
+ * Splitting the shows across parts keeps each invocation (and therefore its
+ * Cache API write) inside the Free plan's subrequest budget.
+ */
+async function liveEpisodes(
+  month: string,
+  part: number
+): Promise<CalendarMonthData> {
+  const { start, end } = monthBounds(month);
+  const pages = Array.from(
+    { length: PAGES_PER_KIND },
+    (_, index) => index + 1
+  );
+
+  const airingPages = await Promise.all(
+    pages.map((page) =>
+      tmdb("/discover/tv", {
+        "air_date.gte": start,
+        "air_date.lte": end,
+        "without_genres": EPISODES_WITHOUT_GENRES,
+        sort_by: "popularity.desc",
+        include_adult: "false",
+        language: "en-US",
+        page: String(page),
+      })
+    )
+  );
+
   const seenShows = new Set<number>();
   const airing = airingPages
     .flatMap((data) => (data?.results ?? []) as any[])
@@ -362,14 +386,28 @@ async function liveMonth(month: string): Promise<CalendarMonthData> {
     })
     .slice(0, EPISODE_SHOWS);
 
+  const perPart = Math.ceil(EPISODE_SHOWS / CALENDAR_EPISODE_PARTS);
+  const slice = airing.slice(part * perPart, part * perPart + perPart);
   const episodeItems = (
-    await mapWithConcurrency(airing, 6, (raw) =>
+    await mapWithConcurrency(slice, 6, (raw) =>
       episodesForShow(raw.id, month)
     )
   ).flat();
 
+  const items = sortCalendarItems(dedupe(episodeItems));
+  return { month, items, counts: countByKind(items) };
+}
+
+/** Full month, used by the Next reference page. The Worker composes parts. */
+async function liveMonth(month: string): Promise<CalendarMonthData> {
+  const [base, ...parts] = await Promise.all([
+    liveBase(month),
+    ...Array.from({ length: CALENDAR_EPISODE_PARTS }, (_, part) =>
+      liveEpisodes(month, part)
+    ),
+  ]);
   const items = sortCalendarItems(
-    dedupe([...movies, ...series, ...episodeItems])
+    dedupe([...base.items, ...parts.flatMap((part) => part.items)])
   );
   return { month, items, counts: countByKind(items) };
 }
@@ -531,6 +569,35 @@ export async function getTrackedShowStatus(
     truncated,
   };
 }
+
+/**
+ * Movies + series only. One cheap invocation that never approaches the
+ * subrequest cap, so it always reaches its Cache API write.
+ */
+export const getReleaseCalendarBase = cache(
+  async (key: string): Promise<CalendarMonthData> => {
+    if (!TMDB_KEY) return mockMonth(key);
+    const live = await liveBase(key);
+    if (live.items.length === 0) {
+      const mock = mockMonth(key);
+      if (mock.items.length > 0) return mock;
+    }
+    return live;
+  }
+);
+
+/**
+ * One 0-based slice of the month's episodes. Exported separately so the Worker
+ * can cache each slice under its own key.
+ */
+export const getReleaseCalendarEpisodes = cache(
+  async (key: string, part: number): Promise<CalendarMonthData> => {
+    if (!TMDB_KEY) {
+      return { month: key, items: [], counts: countByKind([]) };
+    }
+    return liveEpisodes(key, part);
+  }
+);
 
 /** One month of releases + grouped episodes for /calendar. */
 export const getReleaseCalendarMonth = cache(

@@ -147,12 +147,15 @@ export async function trailers(
   const url = new URL(request.url);
   const kind = parseTrailerKind(url.searchParams.get("type") ?? undefined);
   const page = parseTrailerPage(url.searchParams.get("page") ?? undefined);
-  return cachedJson(request, ctx, { ttl: 1800, stale: 86400 }, async () => {
+  // The Moctale scrape is the slowest cold miss on the site (3–5 s). The feed
+  // changes a few times a day, so a 3-hour window keeps most visitors on a HIT
+  // while SWR refreshes in the background.
+  return cachedJson(request, ctx, { ttl: 10800, stale: 86400 }, async () => {
     // Same order as the page used on Vercel: Moctale's community-ordered feed
     // first, TMDB as the documented fallback when the session is unavailable.
     const feed =
       (await getMoctaleTrailerFeed(kind, page)) ?? (await getTrailerFeed(kind, page));
-    return json(feed, { ttl: 1800, stale: 86400 });
+    return json(feed, { ttl: 10800, stale: 86400 });
   });
 }
 
@@ -160,7 +163,9 @@ export async function trailers(
  * GET /api/health — cheap liveness probe for the deployment checklist.
  * Reports only whether each integration is configured, never a value.
  */
-export function health(): Response {
+export function health(
+  edge: { ratelimit?: boolean; clientIp?: boolean } = {}
+): Response {
   return json(
     {
       ok: true,
@@ -170,6 +175,12 @@ export function health(): Response {
         supabase: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()),
         moctale: Boolean(process.env.MOCTALE_COOKIE?.trim()),
         opensubtitles: Boolean(process.env.OPENSUBTITLES_API_KEY?.trim()),
+      },
+      // Deployment diagnostics, not secrets: is the rate-limit binding present,
+      // and does the request carry the client IP the limiter keys on?
+      edge: {
+        ratelimit: Boolean(edge.ratelimit),
+        clientIp: Boolean(edge.clientIp),
       },
     },
     { ttl: 0 }

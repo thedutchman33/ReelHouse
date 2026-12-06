@@ -117,7 +117,13 @@ export async function cachedResponse(
   if (isPubliclyCacheable(fresh)) {
     const policy = policyFromHeaders(fresh.headers) ?? fallback;
     if (policy) {
-      ctx.waitUntil(cache.put(key, await toStored(fresh.clone(), policy)));
+      ctx.waitUntil(
+        cache.put(key, await toStored(fresh.clone(), policy)).catch((error) => {
+          // A write that fails (e.g. the invocation ran out of subrequests) must
+          // not be silent: the endpoint would serve every request as a miss.
+          console.error("cache put failed:", key.url, error);
+        })
+      );
     }
   }
   return fresh;
@@ -145,7 +151,9 @@ async function refresh(
   const response = await load();
   if (!isPubliclyCacheable(response)) return;
   const policy = policyFromHeaders(response.headers) ?? fallback;
-  await cache.put(key, await toStored(response, policy));
+  await cache.put(key, await toStored(response, policy)).catch((error) => {
+    console.error("cache refresh failed:", key.url, error);
+  });
 }
 
 /** Buffer a response once so it can be both returned and stored. */
@@ -171,6 +179,7 @@ function withAge(response: Response, ageSeconds: number): Response {
   // Internal bookkeeping stays in the cache, not on the wire.
   headers.delete(STORED_TTL);
   headers.delete(STORED_STALE);
+  headers.delete(STORED_AT);
   return new Response(response.body, { status: response.status, headers });
 }
 

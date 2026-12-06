@@ -6,8 +6,16 @@
 // data stays identical.
 // ---------------------------------------------------------------------------
 import { getBrowserGames } from "@/lib/games";
-import { getReleaseCalendarMonth, getReleaseWeekCount } from "@/lib/release-calendar";
-import { monthForOffset, parseMonthOffset } from "@/lib/calendar";
+import {
+  getReleaseCalendarBase,
+  getReleaseCalendarEpisodes,
+  getReleaseWeekCount,
+} from "@/lib/release-calendar";
+import {
+  CALENDAR_EPISODE_PARTS,
+  monthForOffset,
+  parseMonthOffset,
+} from "@/lib/calendar";
 import { getMediaDetail } from "@/lib/tmdb";
 import { getPlaybackPlan } from "@/lib/providers";
 import type { MediaType } from "@/types";
@@ -29,13 +37,37 @@ export function releaseWeek(request: Request, ctx: ExecutionContext): Promise<Re
   });
 }
 
-/** GET /api/release-calendar?m=<month offset> */
+/** GET /api/release-calendar?m=<month offset> — movies + series. */
 export function releaseCalendar(request: Request, ctx: ExecutionContext): Promise<Response> {
   const offset = parseMonthOffset(new URL(request.url).searchParams.get("m"));
   const month = monthForOffset(offset);
-  return cachedJson(request, ctx, { ttl: 1800, stale: 86400 }, async () => {
-    const data = await getReleaseCalendarMonth(month);
-    return json(data, { ttl: 1800, stale: 86400 });
+  return cachedJson(request, ctx, { ttl: 10800, stale: 86400 }, async () => {
+    const data = await getReleaseCalendarBase(month);
+    return json(data, { ttl: 10800, stale: 86400 });
+  });
+}
+
+/**
+ * GET /api/release-calendar/episodes?m=<month offset>&part=<1..CALENDAR_EPISODE_PARTS>
+ *
+ * A month's 24 airing shows cost up to three TMDB reads each. One invocation
+ * for all of them exceeds the Free plan's 50-subrequest cap — including the
+ * Cache API put — so the page asks for the slices separately and merges them.
+ */
+export function releaseCalendarEpisodes(
+  request: Request,
+  ctx: ExecutionContext
+): Promise<Response> {
+  const url = new URL(request.url);
+  const offset = parseMonthOffset(url.searchParams.get("m"));
+  const part = Number(url.searchParams.get("part"));
+  if (!Number.isInteger(part) || part < 1 || part > CALENDAR_EPISODE_PARTS) {
+    return Promise.resolve(json({ error: "bad_request" }, { status: 400 }));
+  }
+  const month = monthForOffset(offset);
+  return cachedJson(request, ctx, { ttl: 10800, stale: 86400 }, async () => {
+    const data = await getReleaseCalendarEpisodes(month, part - 1);
+    return json(data, { ttl: 10800, stale: 86400 });
   });
 }
 
