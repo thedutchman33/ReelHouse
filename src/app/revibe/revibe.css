@@ -53,3 +53,114 @@ html:has(.rv-page) {
 .rv-page {
   margin-top: calc(-1 * var(--rh-nav-h));
 }
+
+
+/* Hero: Spotify import card ------------------------------------------------
+   Replaces the old "Phone to desktop" signal panel. The gold palette sits
+   outside the Material tokens on purpose: the card is a single object in the
+   hero, not a surface, so it should not inherit the green accent. */
+.rv-page .hero__signal {
+  background:
+    radial-gradient(120% 110% at 92% -10%, #8b7414 0%, rgb(139 116 20 / 0%) 58%),
+    linear-gradient(152deg, #6c5806 0%, #5a4803 52%, #443702 100%);
+  border-radius: 32px;
+  color: #f2e2a0;
+  min-height: 380px;
+  align-self: stretch;
+  padding: 32px;
+}
+
+/* Oversized S watermark, echoing the artwork the card replaces. */
+.rv-page .hero__signal::before {
+  content: "S";
+  position: absolute;
+  top: -54px;
+  right: -12px;
+  z-index: -1;
+  color: #2d2500;
+  opacity: 0.4;
+  font: 800 300px/1 "Google Sans Flex", ui-sans-serif, sans-serif;
+  letter-spacing: -0.08em;
+  transform: rotate(-11deg);
+  pointer-events: none;
+}
+
+.rv-page .hero__signal-body {
+  position: relative;
+  z-index: 1;
+}
+
+.rv-page .hero__signal strong {
+  white-space: normal;
+  font-size: clamp(1.9rem, 3vw, 2.5rem);
+  font-weight: 720;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin-bottom: 14px;
+}
+
+.rv-page .hero__signal p {
+  max-width: 36ch;
+  color: #ddca7d;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.rv-page .hero__signal-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 20px;
+  color: #f6e8ae;
+  font-size: 0.92rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.rv-page .hero__signal-link:hover {
+  color: #fff6c8;
+}
+
+.rv-page .hero__signal-link .material-symbols-rounded {
+  font-size: 18px;
+}
+
+.rv-page .hero__stats {
+  position: relative;
+  z-index: 1;
+  gap: 8px;
+  margin-top: 32px;
+}
+
+.rv-page .hero__stats dt {
+  color: #cbb968;
+  font-size: 0.72rem;
+}
+
+.rv-page .hero__stats dd {
+  color: #f7e9ae;
+  font-size: 1.1rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+@media (width<=900px) {
+  .rv-page .hero__signal {
+    min-height: 300px;
+  }
+}
+
+@media (width<=700px) {
+  .rv-page .hero__signal {
+    min-height: 280px;
+    padding: 26px 24px;
+    border-radius: 28px;
+  }
+
+  .rv-page .hero__signal::before {
+    top: -30px;
+    font-size: 210px;
+  }
+}

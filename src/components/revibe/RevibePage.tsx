@@ -250,28 +250,34 @@ export default function ReVibePage() {
               </div>
 
               <div className="hero__signal">
-                <span
-                  className="hero__signal-icon material-symbols-rounded"
-                  aria-hidden="true"
-                >
-                  desktop_windows
-                </span>
-                <div>
-                  <strong>Phone to desktop</strong>
-                  <p>The same ReVibe experience on your phone, tablet, and computer.</p>
+                <div className="hero__signal-body">
+                  <strong>Connect Spotify</strong>
+                  <p>
+                    Import your playlists and liked songs from Spotify, or paste a
+                    public link. Matches are checked before they land in your library.
+                  </p>
+                  <a
+                    className="hero__signal-link"
+                    href="https://github.com/thedutchman33/revibe"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Source on GitHub
+                    <Glyph name="arrow_outward" />
+                  </a>
                 </div>
-                <dl className="hero__stats" aria-label="ReVibe app details">
+                <dl className="hero__stats" aria-label="Spotify import details">
                   <div>
-                    <dt>Platforms</dt>
-                    <dd>5</dd>
+                    <dt>Import</dt>
+                    <dd>Playlists</dd>
                   </div>
                   <div>
-                    <dt>Sync</dt>
-                    <dd>Cloud</dd>
+                    <dt>Match</dt>
+                    <dd>Auto</dd>
                   </div>
                   <div>
-                    <dt>Latest</dt>
-                    <dd>v1.0</dd>
+                    <dt>Sign-in</dt>
+                    <dd>Optional</dd>
                   </div>
                 </dl>
               </div>
@@ -442,16 +448,16 @@ export default function ReVibePage() {
                   <BlobIcon
                     path={BLOBS.flower}
                     fill="var(--md-sys-color-tertiary-container)"
-                    glyph="groups"
+                    glyph="library_music"
                     glyphColor="var(--md-sys-color-on-tertiary-container)"
                   />
-                  <span className="features__label">Listen Together</span>
+                  <span className="features__label">Connect Spotify</span>
                 </div>
                 <div className="features__copy">
-                  <h3>Listen with friends, in sync</h3>
+                  <h3>Your playlists, one link away</h3>
                   <p>
-                    Start a room, share a link, and let everyone queue tracks while
-                    playback stays matched.
+                    Paste a public playlist link, or sign in to pull your playlists and
+                    liked songs. Importing is metadata-only — playback stays in Revibe.
                   </p>
                 </div>
               </article>
@@ -461,16 +467,16 @@ export default function ReVibePage() {
                   <BlobIcon
                     path={BLOBS.arch}
                     fill="var(--md-sys-color-primary-container)"
-                    glyph="devices"
+                    glyph="file_download"
                     glyphColor="var(--md-sys-color-on-primary-container)"
                   />
-                  <span className="features__label">Casting</span>
+                  <span className="features__label">Playlist import</span>
                 </div>
                 <div className="features__copy">
-                  <h3>Send audio to your speakers</h3>
+                  <h3>Every track matched first</h3>
                   <p>
-                    Hand off playback to Chromecast, DLNA, and FCast devices straight
-                    from the player.
+                    CSV, TXT, M3U and XSPF exports import too. Confident matches land
+                    automatically; uncertain ones wait for your review.
                   </p>
                 </div>
               </article>
@@ -651,6 +657,13 @@ export default function ReVibePage() {
               Reelhouse <Glyph name="arrow_outward" />
             </a>
             <a href="/terms">Terms</a>
+            <a
+              href="https://github.com/thedutchman33/revibe"
+              target="_blank"
+              rel="noreferrer"
+            >
+              GitHub <Glyph name="arrow_outward" />
+            </a>
           </nav>
 
           <div className="footer__bottom">
