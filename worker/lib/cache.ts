@@ -26,6 +26,8 @@ declare const caches: { default: Cache };
 // v3: /api/home gained a `hero` field. A namespace bump means entries written
 // by the previous deploy (which lack it) are never served after this one.
 const CACHE_ORIGIN = "https://reelhouse.cache.v3";
+/** Private origin for abuse counters; never overlaps a response cache key. */
+const COUNTER_ORIGIN = "https://reelhouse.counter.v1";
 
 /** Header we stamp on a stored response so we can age it ourselves. */
 const STORED_AT = "x-rh-cached-at";
@@ -181,6 +183,53 @@ function withAge(response: Response, ageSeconds: number): Response {
   headers.delete(STORED_STALE);
   headers.delete(STORED_AT);
   return new Response(response.body, { status: response.status, headers });
+}
+
+/**
+ * Colo-local fixed-window counter for abuse guards.
+ *
+ * The Workers Rate Limiting binding is documented as approximate, and at some
+ * locations it never returns `success: false` at all. This Cache API backstop
+ * is shared by the isolates in a location, so a sequential burst is counted
+ * reliably; concurrent requests can still race, which is why it complements
+ * the binding instead of replacing an exact quota.
+ *
+ * Returns false once `limit` calls have been seen for `id` in this window.
+ */
+export async function withinCounter(
+  name: string,
+  id: string,
+  limit: number,
+  windowSeconds: number
+): Promise<boolean> {
+  try {
+    const cache = caches.default;
+    const window = Math.floor(Date.now() / (windowSeconds * 1000));
+    const key = new Request(
+      `${COUNTER_ORIGIN}/${encodeURIComponent(name)}/${encodeURIComponent(
+        id
+      )}/${window}`
+    );
+    const hit = await cache.match(key);
+    const current = hit
+      ? Number(((await hit.json()) as { count?: number }).count) || 0
+      : 0;
+    if (current >= limit) return false;
+
+    await cache.put(
+      key,
+      new Response(JSON.stringify({ count: current + 1 }), {
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": `public, max-age=${windowSeconds * 2}`,
+        },
+      })
+    );
+    return true;
+  } catch {
+    // A broken counter must never take the API down.
+    return true;
+  }
 }
 
 /** Standard JSON response with a cache policy the helper above understands. */
