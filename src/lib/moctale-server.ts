@@ -63,6 +63,15 @@ async function loadAuthenticatedReviews(
 ): Promise<MoctaleReview[]> {
   const cookie = process.env.MOCTALE_COOKIE?.trim();
   if (!cookie) return [];
+  const cookieParts = cookie
+    .split(";")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const sessionFlags = {
+    parts: cookieParts.length,
+    clearance: cookieParts.some((part) => part.startsWith("cf_clearance=")),
+    auth: cookieParts.some((part) => part.includes("-auth-token")),
+  };
 
   let parsed: URL;
   try {
@@ -90,6 +99,9 @@ async function loadAuthenticatedReviews(
       if (!payload) continue;
       reviews = parseMoctaleReviewPayload(payload);
       if (reviews.length > 0) break;
+    }
+    if (reviews.length === 0) {
+      console.warn("[moctale] no member reviews", { slug, ...sessionFlags });
     }
 
     reviewCache.set(slug, {

@@ -102,10 +102,25 @@ export async function fetchJsonWithCookie(
     },
     10000
   );
-  if (!response?.ok) return null;
+  if (!response?.ok) {
+    console.warn("[moctale] member API rejected", {
+      url,
+      status: response?.status ?? null,
+      mitigated: response?.headers.get("cf-mitigated"),
+      contentType: response?.headers.get("content-type"),
+    });
+    return null;
+  }
   try {
     const body = (await response.text()).trim();
-    if (!body.startsWith("{") && !body.startsWith("[")) return null;
+    if (!body.startsWith("{") && !body.startsWith("[")) {
+      console.warn("[moctale] member API returned non-JSON", {
+        url,
+        status: response.status,
+        contentType: response.headers.get("content-type"),
+      });
+      return null;
+    }
     return JSON.parse(body) as unknown;
   } catch {
     return null;

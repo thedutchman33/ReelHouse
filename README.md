@@ -217,7 +217,16 @@ OPENSUBTITLES_PASSWORD=
 
 Each block is independent — add only what you need. Apply `supabase/migrations/0001_init.sql` for the schema + RLS. Behind a proxy/CDN, set `SITE_URL` (see [`docs/deployment.md`](docs/deployment.md)). For video providers, see [`docs/video-provider-setup.md`](docs/video-provider-setup.md).
 
-Moctale community data is optional. `MOCTALE_COOKIE` is a signed-in `moctale.in` session cookie copied from a browser request header; it stays server-side and is never exposed to the client. Moctale's password login is Turnstile-protected, so a server cannot sign in with a username/password — the cookie is the supported server-side path. Without it, detail pages show their no-reviews state and the trailers page falls back to its TMDB feed.
+Moctale community data is optional. `MOCTALE_COOKIE` must be the **entire `Cookie` request header** from a signed-in `www.moctale.in` request, not a single cookie value. It stays server-side and is never exposed to the client. Moctale's password login is Turnstile-protected, so a server cannot sign in with a username/password — the cookie is the supported server-side path.
+
+How to copy it:
+
+1. Sign in at `https://www.moctale.in` and confirm your profile is visible.
+2. Open DevTools (F12) → **Network**, reload, and select a request to `www.moctale.in`.
+3. Under **Request Headers**, copy the full `Cookie` value. It must include the Supabase auth cookie (`sb-…-auth-token`, sometimes split into `.0`/`.1`) as well as `cf_clearance` and `__cf_bm`.
+4. Store it with `npx wrangler secret put MOCTALE_COOKIE` and paste the whole header, or edit the `MOCTALE_COOKIE` secret in the Cloudflare dashboard.
+
+Do not copy from `document.cookie`: the auth cookie is HttpOnly and will not appear there. If the header has no `sb-…-auth-token`, Moctale's member API returns 401 and the reviews card stays in its empty state. Failed review lookups are cached for five minutes, so test a title that has not been requested recently after updating the secret.
 
 </details>
 
