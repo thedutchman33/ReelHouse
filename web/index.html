@@ -37,5 +37,16 @@
   <body class="flex min-h-screen flex-col font-sans">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <!-- Cloudflare Web Analytics. The edge only auto-injects the beacon into
+         documents it generates itself; this SPA's HTML is served from the
+         static-asset cache, so the dashboard toggle never reached it. The
+         site token is public and must match the Web Analytics site. The CSP
+         in worker/lib/headers.ts allows static.cloudflareinsights.com and
+         cloudflareinsights.com. -->
+    <script
+      type="module"
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon='{"token": "061f44913f144163a11d586ebe517d7d"}'
+    ></script>
   </body>
 </html>
