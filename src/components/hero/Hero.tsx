@@ -170,7 +170,7 @@ export default function Hero({ items }: { items: MediaSummary[] }) {
               aria-hidden={i !== currentIndex}
             >
               {slide.kind === "live" ? (
-                <LiveBackdrop live={slide.live} />
+                <LiveBackdrop live={slide.live} priority={i === 0} />
               ) : (
                 <PosterImage
                   src={slide.item.backdropUrl}
@@ -440,7 +440,7 @@ function LiveCopy({ live }: { live: LiveWindow }) {
   );
 }
 
-function LiveBackdrop({ live }: { live: LiveWindow }) {
+function LiveBackdrop({ live, priority }: { live: LiveWindow; priority?: boolean }) {
   const [posterFailed, setPosterFailed] = useState(false);
 
   // A new live event means new artwork; a failure from the previous poster
@@ -458,6 +458,9 @@ function LiveBackdrop({ live }: { live: LiveWindow }) {
           alt=""
           aria-hidden="true"
           draggable={false}
+          loading={priority ? "eager" : "lazy"}
+          decoding="async"
+          fetchPriority={priority ? "high" : undefined}
           onError={() => setPosterFailed(true)}
           className="h-full w-full object-cover object-[50%_35%]"
         />
@@ -614,6 +617,11 @@ function TitleLogo({ src, title }: { src: string; title: string }) {
         onError={() => (srcSet ? setPlain(true) : setFailed(true))}
         srcSet={srcSet}
         sizes={srcSet ? LOGO_SIZES : undefined}
+        // The visible hero title is a largest-contentful-paint candidate on
+        // every slide that has logo artwork.
+        loading="eager"
+        decoding="async"
+        fetchPriority="high"
         className="block max-h-[92px] w-auto max-w-[340px] object-contain object-left drop-shadow-[0_4px_28px_rgba(0,0,0,0.85)] sm:max-h-[124px] sm:max-w-[460px] lg:max-h-[150px] lg:max-w-[560px]"
         draggable={false}
       />

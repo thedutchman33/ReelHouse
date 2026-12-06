@@ -57,35 +57,41 @@ export default function ResetPasswordForm({
   // client directly with no server round trip to set the marker. Neither branch
   // can un-set `ready` once it holds, so their order doesn't matter.
   useEffect(() => {
-    const supabase = getBrowserSupabase();
-    if (!supabase) {
-      setStage("expired");
-      return;
-    }
-
     let active = true;
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setStage((current) =>
-        current === "done" || current === "ready"
-          ? current
-          : recoveryVerified && data.session
-            ? "ready"
-            : "expired"
-      );
-    });
+    let unsubscribe: (() => void) | null = null;
 
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+    void (async () => {
+      const supabase = await getBrowserSupabase();
       if (!active) return;
-      if (event !== "PASSWORD_RECOVERY" && !(recoveryVerified && session)) {
+      if (!supabase) {
+        setStage("expired");
         return;
       }
-      setStage((current) => (current === "done" ? current : "ready"));
-    });
+
+      void supabase.auth.getSession().then(({ data }) => {
+        if (!active) return;
+        setStage((current) =>
+          current === "done" || current === "ready"
+            ? current
+            : recoveryVerified && data.session
+              ? "ready"
+              : "expired"
+        );
+      });
+
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        if (!active) return;
+        if (event !== "PASSWORD_RECOVERY" && !(recoveryVerified && session)) {
+          return;
+        }
+        setStage((current) => (current === "done" ? current : "ready"));
+      });
+      unsubscribe = () => data.subscription.unsubscribe();
+    })();
 
     return () => {
       active = false;
-      data.subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, [recoveryVerified]);
 
@@ -93,7 +99,7 @@ export default function ResetPasswordForm({
     e.preventDefault();
     setError(null);
 
-    const supabase = getBrowserSupabase();
+    const supabase = await getBrowserSupabase();
     if (!supabase) {
       setError("Accounts are not enabled on this deployment.");
       return;

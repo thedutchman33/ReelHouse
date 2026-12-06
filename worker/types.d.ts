@@ -14,6 +14,11 @@ interface CacheStorage {
   default: Cache;
 }
 
+/** Rate Limiting binding (top-level `ratelimits` in wrangler.jsonc). */
+interface RateLimit {
+  limit(options: { key: string; delta?: number }): Promise<{ success: boolean }>;
+}
+
 // Next.js augments RequestInit with its fetch cache options. The shared data
 // modules pass `{ next: { revalidate } }` to fetch; the Workers runtime ignores
 // unknown init properties, so declaring them here keeps those modules

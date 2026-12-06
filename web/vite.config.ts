@@ -1,6 +1,7 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import fs from "node:fs";
 import path from "node:path";
+import { headersFile } from "../worker/lib/headers";
 
 // ---------------------------------------------------------------------------
 // SPA build for Cloudflare Workers static assets.
@@ -47,6 +48,25 @@ function publicEnvDefines() {
   return defines;
 }
 
+/**
+ * Write web-dist/_headers after the bundle lands.
+ *
+ * The Worker's static-asset layer reads this file; Cloudflare never applies it
+ * to Worker-generated responses, so /api/* and /auth/* get the same policy from
+ * worker/lib/headers.ts directly. Both paths share that one module.
+ */
+function staticHeadersPlugin(): Plugin {
+  return {
+    name: "reelhouse-static-headers",
+    apply: "build",
+    closeBundle() {
+      const outDir = path.join(root, "web-dist");
+      fs.mkdirSync(outDir, { recursive: true });
+      fs.writeFileSync(path.join(outDir, "_headers"), headersFile(), "utf8");
+    },
+  };
+}
+
 export default defineConfig({
   root: __dirname,
   // Serve the existing public/ tree (logo, favicons, provider wordmarks, the F1
@@ -79,6 +99,7 @@ export default defineConfig({
     jsx: "automatic",
     legalComments: "none",
   },
+  plugins: [staticHeadersPlugin()],
   build: {
     outDir: path.join(root, "web-dist"),
     emptyOutDir: true,
@@ -93,9 +114,13 @@ export default defineConfig({
         entryFileNames: "assets/[name]-[hash].js",
         chunkFileNames: "assets/[name]-[hash].js",
         assetFileNames: "assets/[name]-[hash][extname]",
+        // React stays in one long-lived chunk. Supabase is deliberately NOT
+        // grouped here: a named manual chunk that also catches react-dom gets
+        // modulepreloaded by the entry, which put the whole SDK back on the
+        // critical path. Left to Rollup, the dynamic import in
+        // src/lib/supabase/client.ts becomes its own on-demand chunk.
         manualChunks: {
           react: ["react", "react-dom"],
-          supabase: ["@supabase/supabase-js", "@supabase/ssr"],
         },
       },
     },

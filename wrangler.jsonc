@@ -23,9 +23,14 @@
   // module scope (`const TMDB_KEY = process.env.TMDB_API_KEY`), so without this
   // flag they would see an empty environment and fall back to sample data.
   "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
-  // Keep the workers.dev URL reachable as a fallback origin until the custom
-  // domain's DNS records are clean. Wrangler otherwise sets this to false.
-  "workers_dev": true,
+  // The custom domains are the only origin now that both are live. Turning the
+  // workers.dev hostname off closes an alternate origin that bypassed nothing
+  // (the API is public) but was an extra indexed surface with its own cookies.
+  "workers_dev": false,
+  // No `placement: { mode: "smart" }`. Speed here comes from the colo-local
+  // Cache API: moving execution next to Supabase would move it away from both
+  // the cache entry and the visitor, and would fragment the hit rate.
+
   "assets": {
     "directory": "./web-dist",
     "binding": "ASSETS",
@@ -41,6 +46,18 @@
   "observability": {
     "enabled": true
   },
+  // Free-plan abuse guard for /api/*. The binding allows 200 requests per IP
+  // per 60 s in each Cloudflare location. Counts are approximate and colo-local,
+  // so this stops scrapers and runaway loops rather than enforcing an exact
+  // quota. /api/health is exempt in worker/index.ts so uptime checks never trip
+  // it.
+  "ratelimits": [
+    {
+      "name": "API_RATE_LIMITER",
+      "namespace_id": "7311",
+      "simple": { "limit": 200, "period": 60 }
+    }
+  ],
   "vars": {
     // Non-secret defaults. Secrets are set with `wrangler secret put`.
     // Auth redirects are built from this origin, so it must be the origin that

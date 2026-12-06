@@ -30,11 +30,20 @@ const MEDIA_TYPES: readonly MediaType[] = ["movie", "tv", "anime"];
  * GET /api/home — the frame (hero, OTT rail, live flag). Rows are separate
  * requests: composing all twelve here cost 31–64 ms CPU on a miss, over the
  * Free plan's 10 ms limit.
+ *
+ * The hero list is folded in: it is one TMDB call, and it was a second request
+ * on every home load whose only purpose was to unblock the artwork fetches.
  */
 export async function home(request: Request, ctx: ExecutionContext): Promise<Response> {
   return cachedJson(request, ctx, { ttl: 300, stale: 3600 }, async () => {
-    const providers = await getWatchProviders("US");
-    return json({ providers, live: isLiveMetadata() }, { ttl: 300, stale: 3600 });
+    const [providers, items] = await Promise.all([
+      getWatchProviders("US"),
+      getHeroBase(),
+    ]);
+    return json(
+      { providers, live: isLiveMetadata(), hero: { items } },
+      { ttl: 300, stale: 3600 }
+    );
   });
 }
 
@@ -62,6 +71,38 @@ export async function heroArt(
   });
 }
 
+/** One batched hero-art lookup: the hero's logos/certifications in one call. */
+const HERO_ART_LIMIT = 6;
+
+export async function heroArtBatch(
+  request: Request,
+  ctx: ExecutionContext,
+  url: URL
+): Promise<Response> {
+  const seen = new Set<string>();
+  const entries: Array<{ type: MediaType; id: number; key: string }> = [];
+  for (const part of (url.searchParams.get("items") ?? "").split(",")) {
+    const [type, idPart] = part.split(":");
+    const id = Number(idPart);
+    if (!MEDIA_TYPES.includes(type as MediaType) || !Number.isFinite(id) || id <= 0) {
+      continue;
+    }
+    const key = `${type}:${id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    entries.push({ type: type as MediaType, id, key });
+    if (entries.length === HERO_ART_LIMIT) break;
+  }
+  if (entries.length === 0) return json({ art: {} }, { ttl: 60 });
+
+  return cachedJson(request, ctx, { ttl: 3600, stale: 86400 }, async () => {
+    const results = await Promise.all(
+      entries.map(async (entry) => [entry.key, await getHeroArt(entry.type, entry.id)] as const)
+    );
+    return json({ art: Object.fromEntries(results) }, { ttl: 3600, stale: 86400 });
+  });
+}
+
 /** GET /api/home/rows/:key — one row, so each invocation stays inside the CPU budget. */
 export async function homeRow(
   request: Request,
@@ -73,7 +114,10 @@ export async function homeRow(
   return cachedJson(request, ctx, { ttl: 300, stale: 3600 }, async () => {
     const row = await getHomeRow(key);
     if (!row) return json({ error: "not_found" }, { status: 404 });
-    return json(row, { ttl: 300, stale: 3600 });
+    // The card rail never renders an overview, and the synopsis is the bulk of
+    // each row's bytes. Detail responses keep it; rows do not ship it.
+    const items = row.items.map(({ overview: _overview, ...item }) => item);
+    return json({ ...row, items }, { ttl: 300, stale: 3600 });
   });
 }
 

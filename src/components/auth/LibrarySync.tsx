@@ -1,41 +1,43 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { useAuth } from "./AuthProvider";
 import { syncOnSignIn, syncOnSignOut } from "@/lib/library";
 
 // Bridges Supabase auth state to the library store. Renders nothing. Mounted
 // once in the root layout. No-op when Supabase is unconfigured, so the app runs
 // exactly like Phase 1.
 export default function LibrarySync() {
-  const syncedUser = useRef<string | null>(null);
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
 
+  // Keyed on the session user: anonymous visitors never load the Supabase SDK,
+  // and a first sign-in (no subscription existed at mount) still syncs.
   useEffect(() => {
-    if (!isSupabaseConfigured()) return;
-    const supabase = getBrowserSupabase();
-    if (!supabase) return;
+    if (!isSupabaseConfigured() || !userId) return;
 
-    // onAuthStateChange emits INITIAL_SESSION on mount (current session),
-    // SIGNED_IN / SIGNED_OUT on changes, and TOKEN_REFRESHED periodically.
-    // Dedupe by user id so a token refresh doesn't re-run the sync.
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      const uid = session?.user?.id ?? null;
-      if (uid) {
-        if (syncedUser.current !== uid) {
-          syncedUser.current = uid;
-          void syncOnSignIn(uid);
-        }
-      } else if (syncedUser.current !== null) {
-        syncedUser.current = null;
-        syncOnSignOut();
-      }
-    });
+    void syncOnSignIn(userId);
 
-    return () => subscription.unsubscribe();
-  }, []);
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
+    void (async () => {
+      const supabase = await getBrowserSupabase();
+      if (!supabase || !active) return;
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (!session?.user) syncOnSignOut();
+      });
+      unsubscribe = () => subscription.unsubscribe();
+    })();
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [userId]);
 
   return null;
 }

@@ -141,15 +141,22 @@ export default function AccountPanel() {
 
   useEffect(() => {
     if (!user || !configured) return;
-    const supabase = getBrowserSupabase();
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session ?? null));
+    let active = true;
+    void (async () => {
+      const supabase = await getBrowserSupabase();
+      if (!supabase) return;
+      const { data } = await supabase.auth.getSession();
+      if (active) setSession(data.session ?? null);
+    })();
+    return () => {
+      active = false;
+    };
   }, [user, configured]);
 
   async function saveProfile(event: React.FormEvent) {
     event.preventDefault();
     setProfileMessage(null);
-    const supabase = getBrowserSupabase();
+    const supabase = await getBrowserSupabase();
     if (!supabase) {
       setProfileMessage("Accounts aren't enabled on this deployment.");
       return;
@@ -180,7 +187,7 @@ export default function AccountPanel() {
 
   async function signOutOthers() {
     if (!window.confirm("Sign out of every other device?")) return;
-    const supabase = getBrowserSupabase();
+    const supabase = await getBrowserSupabase();
     if (!supabase) return;
     setDeviceBusy(true);
     setDeviceMessage(null);

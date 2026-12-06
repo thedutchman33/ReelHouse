@@ -13,7 +13,16 @@
 // memory, or touch a filesystem. Both keep it inside the Free plan's 10 ms CPU
 // budget and make every request stateless and horizontally free.
 // ---------------------------------------------------------------------------
-import { hero, heroArt, home, homeRow, health, media, trailers } from "./api/catalog";
+import {
+  hero,
+  heroArt,
+  heroArtBatch,
+  home,
+  homeRow,
+  health,
+  media,
+  trailers,
+} from "./api/catalog";
 import {
   games,
   releaseCalendar,
@@ -23,11 +32,13 @@ import {
 import { livePlan, ottCatalog, ottIndex } from "./api/ott";
 import { h2h, player, roster, teamH2H } from "./api/cricket-stats";
 
-import { cachedJson, json } from "./lib/cache";
+import { cachedResponse, json } from "./lib/cache";
+import { SECURITY_HEADERS } from "./lib/headers";
 import { drainSetCookies, runWithRequest } from "./shims/next-headers";
 
 export interface Env {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
+  API_RATE_LIMITER?: RateLimit;
   SITE_URL?: string;
   [key: string]: unknown;
 }
@@ -44,77 +55,6 @@ function exposeEnv(env: Env): void {
   envReady = true;
 }
 
-// --- Security headers (ported from next.config.mjs) ------------------------
-const FRAME_SOURCES = [
-  "'self'",
-  "https://embed.vidrift.net",
-  "https://rozgarlelo.modiplay.xyz",
-  "https://streams.iqsmartgames.com",
-  "https://vidbolt.xyz",
-  "https://vidcore.org",
-  "https://vidfast.vc",
-  "https://vidlink.pro",
-  "https://vidly.pro",
-  "https://vidnest.fun",
-  "https://vidout.pages.dev",
-  "https://vidreal.cc",
-  "https://vidrock.net",
-  "https://vidsrc.sh",
-  "https://vidy.st",
-  "https://thedaddy.li",
-  "https://westreamf1.st",
-  "https://westreamf1.com",
-  "https://flyembed.sbs",
-  "https://www.flyembed.sbs",
-  "https://flyembed.cfd",
-  "https://www.flyembed.cfd",
-  "https://embdlol.st",
-  "https://embexex.cfd",
-  "https://taifood-blog.asia",
-  "https://ch.nexa.st",
-  "https://streamfree.top",
-  "https://embed.st",
-  "https://videocdn-4726.website",
-  "https://hakunamatata5.org",
-  "https://junkieembeds.pages.dev",
-  "https://pushembdz.store",
-  "https://strmfree.st",
-  "https://cdnlivetv.tv",
-  "https://xemzi.s.gy",
-  "https://alpha.flive.dpdns.org",
-  "https://beta.flive.dpdns.org",
-  "https://dlstreams.top",
-  "https://embedsports.top",
-  "https://newball.pages.dev",
-  "https://dekhobhai.pages.dev",
-].join(" ");
-
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://image.tmdb.org https://img.youtube.com https://i.ytimg.com https://*.ytimg.com https://yt3.googleusercontent.com https://lh3.googleusercontent.com https://*.googleusercontent.com https://media.moctale.in https://images.icc-cricket.com https://www.bcci.tv https://raw.githubusercontent.com https://archive.org https://*.archive.org https://*.anilist.co",
-  "font-src 'self' https://fonts.gstatic.com data:",
-  "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co",
-  "media-src 'self' blob:",
-  `frame-src ${FRAME_SOURCES}`,
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  "upgrade-insecure-requests",
-].join("; ");
-
-const SECURITY_HEADERS: Array<[string, string]> = [
-  ["X-Content-Type-Options", "nosniff"],
-  ["Referrer-Policy", "strict-origin-when-cross-origin"],
-  ["X-Frame-Options", "SAMEORIGIN"],
-  ["X-DNS-Prefetch-Control", "on"],
-  ["Strict-Transport-Security", "max-age=63072000; includeSubDomains"],
-  ["Permissions-Policy", "camera=(), microphone=(), geolocation=(), browsing-topics=()"],
-  ["Content-Security-Policy", CSP],
-];
-
 function secure(response: Response): Response {
   const headers = new Headers(response.headers);
   for (const [key, value] of SECURITY_HEADERS) {
@@ -127,19 +67,39 @@ function secure(response: Response): Response {
   });
 }
 
+/** Paths that must never consume the visitor's API allowance. */
+const RATE_LIMIT_EXEMPT = new Set(["/api/health"]);
+
 /**
- * Cache a ported handler's response at the edge using the policy the handler
- * itself declared. Anything marked private/no-store is never stored.
+ * Free-plan abuse guard for /api/*.
+ *
+ * The binding counts per Cloudflare location and is approximate, so this stops
+ * scrapers and runaway loops rather than enforcing an exact quota. Anonymous
+ * visitors are keyed by IP; without the header (local dev, tests) the check is
+ * skipped so every local request does not share one bucket. A limiter failure
+ * fails open: the API must not go down because its guard did.
  */
-function edgePolicy(headers: Headers): { ttl: number; stale: number } | null {
-  const cc = headers.get("Cache-Control") ?? "";
-  if (!cc || /\bno-store\b|\bprivate\b/i.test(cc)) return null;
-  const smax = /s-maxage=(\d+)/i.exec(cc);
-  const max = /max-age=(\d+)/i.exec(cc);
-  const swr = /stale-while-revalidate=(\d+)/i.exec(cc);
-  const ttl = Number(smax?.[1] ?? max?.[1] ?? 0);
-  if (!ttl) return null;
-  return { ttl, stale: Number(swr?.[1] ?? 0) };
+async function rateLimited(
+  request: Request,
+  env: Env,
+  url: URL
+): Promise<Response | null> {
+  const limiter = env.API_RATE_LIMITER;
+  if (!limiter || RATE_LIMIT_EXEMPT.has(url.pathname)) return null;
+  const ip = request.headers.get("cf-connecting-ip");
+  if (!ip) return null;
+
+  try {
+    const { success } = await limiter.limit({ key: ip });
+    if (success) return null;
+  } catch {
+    return null;
+  }
+
+  return json(
+    { error: "rate_limited", retryAfter: 60 },
+    { status: 429, headers: { "Retry-After": "60" } }
+  );
 }
 
 async function handleApi(
@@ -153,6 +113,7 @@ async function handleApi(
   if (pathname === "/api/health") return health();
   if (pathname === "/api/home") return home(request, ctx);
   if (pathname === "/api/home/hero") return hero(request, ctx);
+  if (pathname === "/api/home/hero-art") return heroArtBatch(request, ctx, url);
   const heroArtMatch = /^\/api\/home\/hero-art\/([^/]+)\/([^/]+)$/.exec(pathname);
   if (heroArtMatch) {
     return heroArt(request, ctx, {
@@ -205,14 +166,14 @@ async function handleApi(
     return json({ error: "not_found", path: pathname }, { status: 404 });
   }
 
-  const response = await resolved.handler(request, { params: Promise.resolve(resolved.params) });
-  const policy = edgePolicy(response.headers);
-  if (!policy || request.method !== "GET") return response;
+  const load = async () =>
+    resolved.handler(request, { params: Promise.resolve(resolved.params) });
 
-  // Re-run the handler through the cache wrapper so repeat requests are served
-  // from the edge. The wrapper re-issues the request, which is cheap: handlers
-  // are pure reads for GET.
-  return cachedJson(request, ctx, policy, async () => response);
+  // Cache lookup first. The stored entry carries the route's own TTL, so a
+  // hit is served without executing the handler at all. (It used to run the
+  // handler first to read its Cache-Control, then discard the response on a
+  // hit — a full route execution per "HIT".)
+  return cachedResponse(request, ctx, load);
 }
 
 /**
@@ -257,6 +218,9 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname.startsWith("/api/")) {
+      const limited = await rateLimited(request, env, url);
+      if (limited) return secure(limited);
+
       const response = await runWithRequest(request, () => handleApi(request, env, ctx, url));
       return withCookies(response);
     }

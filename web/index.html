@@ -25,13 +25,8 @@
     <meta property="og:site_name" content="Reelhouse" />
     <meta property="og:type" content="website" />
 
-    <!-- Inter (variable) + Bebas Neue: the design system's two faces. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Inter (variable) + Bebas Neue are self-hosted in web/src/fonts.css:
+         no render-blocking third-party stylesheet on the critical path. -->
     <style>
       :root {
         --font-inter: "Inter", ui-sans-serif, system-ui, sans-serif;

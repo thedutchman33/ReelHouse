@@ -46,65 +46,67 @@ const ROW_EYEBROWS: Record<string, string> = {
 interface HomePayload {
   providers: Parameters<typeof OttRow>[0]["providers"];
   live: boolean;
+  hero: { items: MediaSummary[] };
 }
 
-interface HeroPayload {
-  items: MediaSummary[];
+interface HeroArt {
+  certification: string | null;
+  logoUrl: string | null;
 }
 
 export function HomePage() {
   const [attempt, setAttempt] = useState(0);
   const { data, loading, error } = useApi<HomePayload>("/api/home", attempt);
-  const {
-    data: heroData,
-    loading: heroLoading,
-    error: heroError,
-  } = useApi<HeroPayload>("/api/home/hero", attempt);
-  const [hero, setHero] = useState<MediaSummary[]>([]);
+  const [art, setArt] = useState<Record<string, HeroArt>>({});
   const [rows, setRows] = useState<RowType[]>([]);
 
+  // Hero slides arrive with the frame; logos/certifications are merged in as
+  // their single batched request lands, so the hero paints without waiting.
+  const hero = useMemo(() => {
+    const items = data?.hero?.items ?? [];
+    return items.map((item) => {
+      const hit = art[`${item.type}:${item.tmdbId}`];
+      if (!hit) return item;
+      return {
+        ...item,
+        certification: hit.certification ?? undefined,
+        logoUrl: hit.logoUrl ?? undefined,
+      };
+    });
+  }, [data, art]);
+
+  // One request for every slide's artwork instead of one per slide.
   useEffect(() => {
-    if (!heroData?.items.length) return;
-    setHero(heroData.items);
+    const keys = (data?.hero?.items ?? [])
+      .filter((item) => item.tmdbId)
+      .map((item) => `${item.type}:${item.tmdbId}`);
+    if (!keys.length) return;
+
     const controller = new AbortController();
     let alive = true;
-    void Promise.all(
-      heroData.items.map(async (item) => {
-        if (!item.tmdbId) return null;
-        try {
-          const art = await apiGet<{ certification: string | null; logoUrl: string | null }>(
-            `/api/home/hero-art/${item.type}/${item.tmdbId}`,
-            controller.signal
-          );
-          return { id: item.id, art };
-        } catch {
-          return null;
-        }
+    apiGet<{ art: Record<string, HeroArt> }>(
+      `/api/home/hero-art?items=${encodeURIComponent(keys.join(","))}`,
+      controller.signal
+    )
+      .then((payload) => {
+        if (!alive) return;
+        setArt((current) => ({ ...current, ...payload.art }));
       })
-    ).then((results) => {
-      if (!alive) return;
-      setHero((current) =>
-        current.map((item) => {
-          const hit = results.find((entry) => entry?.id === item.id);
-          if (!hit) return item;
-          return {
-            ...item,
-            certification: hit.art.certification ?? undefined,
-            logoUrl: hit.art.logoUrl ?? undefined,
-          };
-        })
-      );
-    });
+      .catch(() => {
+        // Logos and certifications are decoration: the text title stays.
+      });
+
     return () => {
       alive = false;
       controller.abort();
     };
-  }, [heroData]);
+  }, [data]);
 
-  // Each row is its own Worker invocation: together they used to cost more
-  // than the Free plan's 10 ms CPU budget, while one row stays well inside it.
+  // Rows start at mount instead of waiting for /api/home, so the hero request
+  // is no longer a serial hop in front of them. Each row is still its own
+  // Worker invocation: together they would exceed the Free plan's CPU budget.
   useEffect(() => {
-    if (!data) return;
+    setRows([]);
     const controller = new AbortController();
     let alive = true;
     for (const key of HOME_ROW_KEYS) {
@@ -123,7 +125,7 @@ export function HomePage() {
       alive = false;
       controller.abort();
     };
-  }, [data]);
+  }, [attempt]);
 
   const layout = useMemo(() => {
     const byKey = new Map(rows.map((row) => [row.key, row]));
@@ -136,8 +138,8 @@ export function HomePage() {
     };
   }, [rows]);
 
-  if (loading || heroLoading || !data || !hero.length) {
-    if (!loading && !heroLoading && (error || heroError || !heroData?.items.length)) {
+  if (loading || !data || !hero.length) {
+    if (!loading && (error || !data?.hero?.items?.length)) {
       return (
         <div className="container-rh flex min-h-[70vh] flex-col items-center justify-center py-24 text-center">
           <p className="eyebrow">Reelhouse</p>

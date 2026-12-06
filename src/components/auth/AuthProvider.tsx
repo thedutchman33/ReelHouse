@@ -11,7 +11,7 @@ import {
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { isExpiredAuthLink } from "@/lib/auth";
-import { getBrowserSupabase } from "@/lib/supabase/client";
+import { getBrowserSupabase, hasAuthCookie } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import AuthDialog, { ACCOUNT_MENU_RETURN_KEY, type AuthTab } from "./AuthDialog";
 
@@ -71,11 +71,15 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       setReady(true);
       return;
     }
-    const supabase = getBrowserSupabase();
-    if (!supabase) {
+    // No session cookie → there is nothing to restore, so the Supabase SDK is
+    // not downloaded at all. The auth dialog imports it if the user signs in.
+    if (!hasAuthCookie()) {
       setReady(true);
       return;
     }
+
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
 
     // A Google sign-in leaves the page; this flag tells the returning mount to
     // open the account menu once the session has been restored.
@@ -90,25 +94,46 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       }
     })();
 
-    supabase.auth.getUser().then(({ data }) => {
-      setUser(data.user ?? null);
-      setReady(true);
-      if (data.user && openMenuOnReturn) {
-        setAccountMenuSignal((value) => value + 1);
+    void (async () => {
+      const supabase = await getBrowserSupabase();
+      if (!active) return;
+      if (!supabase) {
+        setReady(true);
+        return;
       }
-    });
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      setReady(true);
-    });
-    return () => subscription.unsubscribe();
+      supabase.auth
+        .getUser()
+        .then(({ data }) => {
+          if (!active) return;
+          setUser(data.user ?? null);
+          setReady(true);
+          if (data.user && openMenuOnReturn) {
+            setAccountMenuSignal((value) => value + 1);
+          }
+        })
+        .catch(() => {
+          if (active) setReady(true);
+        });
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (!active) return;
+        setUser(session?.user ?? null);
+        setReady(true);
+      });
+      unsubscribe = () => subscription.unsubscribe();
+    })();
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, [configured]);
 
   const refreshUser = useCallback(async () => {
-    const supabase = getBrowserSupabase();
+    const supabase = await getBrowserSupabase();
     if (!supabase) return;
     const { data } = await supabase.auth.getUser();
     setUser(data.user ?? null);
@@ -158,7 +183,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   }, [router]);
 
   const signOut = useCallback(async () => {
-    const supabase = getBrowserSupabase();
+    const supabase = await getBrowserSupabase();
     if (supabase) await supabase.auth.signOut();
     setUser(null);
     router.refresh();
@@ -167,8 +192,11 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const onSignedIn = useCallback(() => {
     setDialog(null);
     setAccountMenuSignal((value) => value + 1);
+    // The dialog owns the sign-in, so hydrate the session here. On a first
+    // sign-in there was no cookie at mount and therefore no subscription yet.
+    void refreshUser();
     router.refresh();
-  }, [router]);
+  }, [refreshUser, router]);
 
   const value = useMemo(
     () => ({

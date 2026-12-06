@@ -28,10 +28,13 @@ const catalog = {
 };
 
 const sections = {
-  Cricket: lazy(() => import("./pages/sections").then((m) => ({ default: m.CricketPage }))),
+  // These two live in their own modules because each pulls a route-only
+  // stylesheet; importing them from ./pages/sections would bundle both
+  // stylesheets into every section route.
+  Cricket: lazy(() => import("./pages/cricket").then((m) => ({ default: m.CricketPage }))),
   F1: lazy(() => import("./pages/sections").then((m) => ({ default: m.F1Page }))),
   Games: lazy(() => import("./pages/sections").then((m) => ({ default: m.GamesPage }))),
-  Revibe: lazy(() => import("./pages/sections").then((m) => ({ default: m.RevibeRoute }))),
+  Revibe: lazy(() => import("./pages/revibe").then((m) => ({ default: m.RevibeRoute }))),
   WhatsNew: lazy(() => import("./pages/sections").then((m) => ({ default: m.WhatsNewPage }))),
   Notifications: lazy(() => import("./pages/sections").then((m) => ({ default: m.NotificationsRoute }))),
   Settings: lazy(() => import("./pages/sections").then((m) => ({ default: m.SettingsPage }))),

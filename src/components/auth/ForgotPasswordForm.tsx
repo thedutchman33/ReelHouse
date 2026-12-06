@@ -34,7 +34,7 @@ export default function ForgotPasswordForm({
     e.preventDefault();
     setError(null);
 
-    const supabase = getBrowserSupabase();
+    const supabase = await getBrowserSupabase();
     if (!supabase) {
       setError("Accounts are not enabled on this deployment.");
       return;

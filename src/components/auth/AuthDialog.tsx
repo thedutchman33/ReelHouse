@@ -154,7 +154,7 @@ export default function AuthDialog({
       }
     }
 
-    const supabase = getBrowserSupabase();
+    const supabase = await getBrowserSupabase();
     if (!supabase) {
       setError("Accounts aren't enabled on this deployment.");
       return;
@@ -201,7 +201,7 @@ export default function AuthDialog({
 
   async function signInWithGoogle() {
     setError(null);
-    const supabase = getBrowserSupabase();
+    const supabase = await getBrowserSupabase();
     if (!supabase) {
       setError("Accounts aren't enabled on this deployment.");
       return;

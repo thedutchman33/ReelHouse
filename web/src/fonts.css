@@ -1,10 +1,48 @@
 /* ---------------------------------------------------------------------------
    Fonts.
-   Inter and Bebas Neue come from Google Fonts (the same two faces next/font/google
-   was fetching and self-hosting). The Formula 1 and India cricket families are
-   resolved from the project's own src/app/fonts directory, so Vite fingerprints
-   and serves the exact files the Next build used.
+   Inter (variable) and Bebas Neue are self-hosted latin subsets served from
+   this origin, so the document has no render-blocking Google Fonts stylesheet
+   and no third-party connection before first paint. The Formula 1 and India
+   cricket families are resolved from the project's own src/app/fonts
+   directory, so Vite fingerprints and serves the exact files the Next build
+   used. Every URL below is a local asset with a content hash in production.
 --------------------------------------------------------------------------- */
+
+/* Inter — the design system's text face (variable, 100–900).
+   The latin unicode-range keeps the file to the glyphs the app actually sets;
+   other scripts fall back to the system stack as they did before. */
+@font-face {
+  font-family: "Inter";
+  src: url("../../src/app/fonts/Inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("../../src/app/fonts/Inter-Italic-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Bebas Neue — condensed display face for hero titles and section headings. */
+@font-face {
+  font-family: "Bebas Neue";
+  src: url("../../src/app/fonts/BebasNeue-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 /* Formula 1 — /f1 page only (scoped by .f1-root). */
 @font-face {

@@ -6,6 +6,12 @@
 // `ttl` is served as-is, and a hit between `ttl` and `ttl + stale` is served
 // immediately while a background refresh runs in `ctx.waitUntil`.
 //
+// The entry also carries its own policy (`x-rh-ttl` / `x-rh-stale`). That is
+// what lets a caller check the cache *before* running a route handler: a
+// handler that has not run cannot tell us its Cache-Control, and asking it
+// first meant every "HIT" still executed the whole route and then threw the
+// result away. Now a hit costs one cache lookup and nothing else.
+//
 // Rules enforced here:
 //   * Only GET is cacheable.
 //   * Only responses explicitly declared public are stored. A route that sets
@@ -17,10 +23,15 @@
 
 declare const caches: { default: Cache };
 
-const CACHE_ORIGIN = "https://reelhouse.cache.v2";
+// v3: /api/home gained a `hero` field. A namespace bump means entries written
+// by the previous deploy (which lack it) are never served after this one.
+const CACHE_ORIGIN = "https://reelhouse.cache.v3";
 
 /** Header we stamp on a stored response so we can age it ourselves. */
 const STORED_AT = "x-rh-cached-at";
+/** The policy the producer declared, stored so a hit needs no handler call. */
+const STORED_TTL = "x-rh-ttl";
+const STORED_STALE = "x-rh-stale";
 
 export interface CachePolicy {
   /** Fresh window, in seconds. */
@@ -51,15 +62,31 @@ function isPubliclyCacheable(response: Response): boolean {
 }
 
 /**
- * Serve `request` from the edge cache when possible, otherwise (re)build it
- * with `load`. `load` returns the response to cache; anything marked no-store
- * is passed straight through and never stored.
+ * Read the caching policy a route declared in its own `Cache-Control`.
+ * Anything private or without a positive max-age is not edge-cacheable.
  */
-export async function cachedJson(
+export function policyFromHeaders(headers: Headers): CachePolicy | null {
+  const cc = headers.get("Cache-Control") ?? "";
+  if (!cc || /\bno-store\b|\bprivate\b/i.test(cc)) return null;
+  const smax = /s-maxage=(\d+)/i.exec(cc);
+  const max = /max-age=(\d+)/i.exec(cc);
+  const swr = /stale-while-revalidate=(\d+)/i.exec(cc);
+  const ttl = Number(smax?.[1] ?? max?.[1] ?? 0);
+  if (!ttl) return null;
+  return { ttl, stale: Number(swr?.[1] ?? 0) };
+}
+
+/**
+ * Serve `request` from the edge cache, running `load` only on a miss.
+ *
+ * `fallback` is the policy to use when an entry was written before the policy
+ * headers existed, or when the loaded response's headers are unreadable.
+ */
+export async function cachedResponse(
   request: Request,
   ctx: ExecutionContext,
-  policy: CachePolicy,
-  load: () => Promise<Response>
+  load: () => Promise<Response>,
+  fallback?: CachePolicy
 ): Promise<Response> {
   if (request.method !== "GET") return load();
 
@@ -70,13 +97,15 @@ export async function cachedJson(
   if (hit) {
     const storedAt = Number(hit.headers.get(STORED_AT) ?? 0);
     const ageSeconds = storedAt ? (Date.now() - storedAt) / 1000 : Infinity;
-    if (ageSeconds <= policy.ttl) {
+    const ttl = Number(hit.headers.get(STORED_TTL) ?? fallback?.ttl ?? 0);
+    const stale = Number(hit.headers.get(STORED_STALE) ?? fallback?.stale ?? 0);
+    if (ttl > 0 && ageSeconds <= ttl) {
       return withAge(hit, ageSeconds);
     }
-    if (ageSeconds <= policy.ttl + (policy.stale ?? 0)) {
+    if (ttl > 0 && ageSeconds <= ttl + stale) {
       // Stale but usable: answer now, refresh behind the response.
       ctx.waitUntil(
-        refresh(cache, key, load).catch(() => {
+        refresh(cache, key, load, { ttl, stale }).catch(() => {
           /* A failed background refresh keeps the stale entry in place. */
         })
       );
@@ -86,19 +115,37 @@ export async function cachedJson(
 
   const fresh = await load();
   if (isPubliclyCacheable(fresh)) {
-    ctx.waitUntil(cache.put(key, await toStored(fresh.clone(), policy)));
+    const policy = policyFromHeaders(fresh.headers) ?? fallback;
+    if (policy) {
+      ctx.waitUntil(cache.put(key, await toStored(fresh.clone(), policy)));
+    }
   }
   return fresh;
+}
+
+/**
+ * Cache with an explicit policy. Catalog endpoints pass the same values they
+ * put in their response headers, so a hit can be aged without reading them.
+ */
+export async function cachedJson(
+  request: Request,
+  ctx: ExecutionContext,
+  policy: CachePolicy,
+  load: () => Promise<Response>
+): Promise<Response> {
+  return cachedResponse(request, ctx, load, policy);
 }
 
 async function refresh(
   cache: Cache,
   key: Request,
-  load: () => Promise<Response>
+  load: () => Promise<Response>,
+  fallback: CachePolicy
 ): Promise<void> {
   const response = await load();
   if (!isPubliclyCacheable(response)) return;
-  await cache.put(key, await toStored(response, { ttl: 0 }));
+  const policy = policyFromHeaders(response.headers) ?? fallback;
+  await cache.put(key, await toStored(response, policy));
 }
 
 /** Buffer a response once so it can be both returned and stored. */
@@ -106,6 +153,8 @@ async function toStored(response: Response, policy: CachePolicy): Promise<Respon
   const body = await response.arrayBuffer();
   const headers = new Headers(response.headers);
   headers.set(STORED_AT, String(Date.now()));
+  headers.set(STORED_TTL, String(policy.ttl));
+  headers.set(STORED_STALE, String(policy.stale ?? 0));
   headers.set(
     "Cache-Control",
     `public, max-age=${Math.max(0, policy.ttl)}, s-maxage=${Math.max(0, policy.ttl)}`
@@ -119,6 +168,9 @@ function withAge(response: Response, ageSeconds: number): Response {
   const headers = new Headers(response.headers);
   headers.set("Age", String(Math.max(0, Math.floor(ageSeconds))));
   headers.set("X-RH-Cache", "HIT");
+  // Internal bookkeeping stays in the cache, not on the wire.
+  headers.delete(STORED_TTL);
+  headers.delete(STORED_STALE);
   return new Response(response.body, { status: response.status, headers });
 }
 

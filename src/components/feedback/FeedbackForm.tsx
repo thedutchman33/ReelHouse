@@ -102,7 +102,7 @@ export default function FeedbackForm({
     setSubmitting(true);
 
     try {
-      const supabase = getBrowserSupabase();
+      const supabase = await getBrowserSupabase();
       if (!supabase) {
         setError("Feedback isn't available right now. Please try again later.");
         return;
