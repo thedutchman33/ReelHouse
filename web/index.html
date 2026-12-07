@@ -56,6 +56,60 @@
         --font-bebas: "Bebas Neue", "Inter", ui-sans-serif, system-ui, sans-serif;
       }
     </style>
+
+    <!-- Entry recovery. Runs before the app module, and is the only thing that
+         can help when that module never executes: a browser holding an older
+         copy of this document asks for a bundle hash that no longer exists, the
+         asset layer answers the miss with this HTML (not_found_handling: SPA),
+         and the browser refuses it as a module. React never starts, so the
+         error boundary in the bundle can never render — the visitor just sees
+         an empty #root on a dark body.
+
+         A script error event does not bubble, but capture on window sees it, so
+         one guarded reload is enough to leave a stale shell behind. The reload
+         carries a cache-busting query so the document is fetched fresh rather
+         than revalidated into the same cached copy. main.tsx strips that param
+         once the app is up. -->
+    <script>
+      (function () {
+        var KEY = "reelhouse:entry-reload-at";
+        var WINDOW_MS = 20000;
+        var attempted = false;
+
+        function recover() {
+          if (attempted) return;
+          attempted = true;
+          try {
+            var last = Number(window.sessionStorage.getItem(KEY) || 0);
+            if (last && Date.now() - last < WINDOW_MS) return;
+            window.sessionStorage.setItem(KEY, String(Date.now()));
+          } catch (error) {
+            return; // No loop guard available: never risk a reload cycle.
+          }
+          var url = new URL(window.location.href);
+          url.searchParams.set("rh-reload", String(Date.now()));
+          window.location.replace(url.toString());
+        }
+
+        window.addEventListener(
+          "error",
+          function (event) {
+            var target = event.target;
+            if (target && target.tagName === "SCRIPT" && target.src) recover();
+          },
+          true
+        );
+
+        // `load` fires once every script has settled, so an empty root here means
+        // the app module genuinely failed rather than still being in flight.
+        window.addEventListener("load", function () {
+          window.setTimeout(function () {
+            var root = document.getElementById("root");
+            if (root && root.childElementCount === 0) recover();
+          }, 500);
+        });
+      })();
+    </script>
   </head>
   <body class="flex min-h-screen flex-col font-sans">
     <div id="root"></div>

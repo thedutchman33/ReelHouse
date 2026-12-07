@@ -9,12 +9,24 @@ import { createRoot } from "react-dom/client";
 import "../../src/app/globals.css";
 import "./fonts.css";
 import App from "./App";
+import AppErrorBoundary from "./components/AppErrorBoundary";
+
+// The recovery script in index.html reloads a failed boot with this param so the
+// document is fetched fresh. Now that the app is running it has done its job, so
+// drop it before anything reads the URL (routing, auth redirects, share links).
+const bootUrl = new URL(window.location.href);
+if (bootUrl.searchParams.has("rh-reload")) {
+  bootUrl.searchParams.delete("rh-reload");
+  window.history.replaceState(null, "", bootUrl.toString());
+}
 
 const container = document.getElementById("root");
 if (!container) throw new Error("Missing #root");
 
 createRoot(container).render(
   <StrictMode>
-    <App />
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>
   </StrictMode>
 );
