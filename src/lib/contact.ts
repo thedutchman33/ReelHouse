@@ -1,4 +1,4 @@
-export const CONTACT_EMAIL = "reelhouse69@gmail.com";
+export const CONTACT_EMAIL = "support@reelhouse.me";
 
 /**
  * Gmail's compose URL. Opening this (rather than a `mailto:`) keeps the
