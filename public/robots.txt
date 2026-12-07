@@ -1,0 +1,6 @@
+# Reelhouse — everything public is crawlable, including link-preview crawlers
+# (facebookexternalhit, Twitterbot, WhatsApp, LinkedInBot, Slackbot, Discordbot).
+# There is no private or staging path on this origin: /api/* is read-only data
+# and /auth/* is a redirect endpoint, so a blanket allow is accurate.
+User-agent: *
+Allow: /
