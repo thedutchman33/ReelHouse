@@ -22,11 +22,12 @@ export async function GET(request: Request) {
       { status: 502 }
     );
   }
-  // The calendar only changes between rounds, so keep it at the edge for five
+  // The calendar only changes between rounds, so keep it at the edge for ten
   // minutes and allow a day of stale serving. During OpenF1's live-session
   // lockout the fallback is therefore computed once per edge location, not on
-  // every cold visit.
+  // every cold visit. A fresh isolate pays 5–30 ms to inflate the snapshot, so
+  // halving the miss rate is worth more than five minutes of extra freshness.
   return NextResponse.json(schedule, {
-    headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400" },
+    headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=86400" },
   });
 }

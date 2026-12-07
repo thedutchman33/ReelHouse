@@ -46,7 +46,11 @@ export async function GET() {
     feed.f1.posterUrl = await f1RacePoster(schedule.value, now);
   }
 
+  // This is the most expensive endpoint on the Worker (18–33 ms CPU: the F1
+  // calendar plus the cricket dashboard). A 60 s window halves how often an
+  // edge location rebuilds it while keeping the badge at most a minute behind;
+  // the 90 s stale window is unchanged, so the worst case only grows by 30 s.
   return NextResponse.json(feed, {
-    headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=90" },
+    headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=90" },
   });
 }

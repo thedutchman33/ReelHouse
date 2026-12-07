@@ -118,7 +118,7 @@ export async function cachedResponse(
     const policy = policyFromHeaders(fresh.headers) ?? fallback;
     if (policy) {
       ctx.waitUntil(
-        cache.put(key, await toStored(fresh.clone(), policy)).catch((error) => {
+        cache.put(key, toStored(fresh.clone(), policy)).catch((error) => {
           // A write that fails (e.g. the invocation ran out of subrequests) must
           // not be silent: the endpoint would serve every request as a miss.
           console.error("cache put failed:", key.url, error);
@@ -151,14 +151,19 @@ async function refresh(
   const response = await load();
   if (!isPubliclyCacheable(response)) return;
   const policy = policyFromHeaders(response.headers) ?? fallback;
-  await cache.put(key, await toStored(response, policy)).catch((error) => {
+  await cache.put(key, toStored(response, policy)).catch((error) => {
     console.error("cache refresh failed:", key.url, error);
   });
 }
 
-/** Buffer a response once so it can be both returned and stored. */
-async function toStored(response: Response, policy: CachePolicy): Promise<Response> {
-  const body = await response.arrayBuffer();
+/**
+ * Stamp the policy onto a response so a hit can be aged without the handler.
+ *
+ * The body is wrapped, never read: materializing it with arrayBuffer() copied
+ * every cached payload into memory a second time, and on the Free plan that
+ * copy is charged to the same 10 ms CPU budget as the work that produced it.
+ */
+function toStored(response: Response, policy: CachePolicy): Response {
   const headers = new Headers(response.headers);
   headers.set(STORED_AT, String(Date.now()));
   headers.set(STORED_TTL, String(policy.ttl));
@@ -169,7 +174,7 @@ async function toStored(response: Response, policy: CachePolicy): Promise<Respon
   );
   // The Cache API refuses to store a response that carries Set-Cookie.
   headers.delete("Set-Cookie");
-  return new Response(body, { status: response.status, headers });
+  return new Response(response.body, { status: response.status, headers });
 }
 
 function withAge(response: Response, ageSeconds: number): Response {

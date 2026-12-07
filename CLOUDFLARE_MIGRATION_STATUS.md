@@ -267,6 +267,34 @@ Memory (128 MB limit) and subrequest counts are **not exposed** by `wrangler
 tail`; they were not measured. The home fan-out is bounded to 4 concurrent TMDB
 connections and stays well under the 50-subrequest Free cap by construction.
 
+### CPU reductions (2026-12-07)
+
+The 73 `exceededResources` errors on 2026-12-07 (11:40–11:42Z, colo SIN) all hit
+the 10,000 µs ceiling, so the budget was being spent by **handler work**, not by
+startup (`startupCpuTimeUs` was 0 on every failed invocation). With ~1.5 API
+requests a minute, a 5-minute TTL left almost every invocation doing the full
+data path, so miss cost and miss rate both had to come down:
+
+* **Miss rate** — row policy is now per row: `trending`/`top10` stay at 300 s
+  (TMDB day/week feeds), the ranking and genre rows are 1800 s, and `doomsday`
+  (16 TMDB reads, 11 ms) is 6 h. `/api/home` is 900 s, `/api/f1/schedule` 600 s,
+  `/api/live` 60 s (was 30 s). A hit costs well under 1 ms; a miss costs 5–30 ms.
+* **Per-request copying** — `worker/lib/cache.ts` now stores the body by wrapping
+  the stream instead of reading it with `arrayBuffer()`, and `worker/index.ts`
+  only buffers a response when a `Set-Cookie` has to be merged. Both remove a
+  full payload copy (the home frame is ~200 KB) from every request.
+* **TMDB queue** — `withTmdbSlot` backs its poll off 4 → 16 ms. The doomsday row
+  queues 16 calls through 4 slots, and each wake-up was CPU.
+* **Shared calendar** — `getF1Schedule` memoizes the built season per isolate for
+  5 minutes (the same window `of1` asks upstream to revalidate), shared by
+  `/api/f1/schedule`, `/api/live` and the session centre. It is never memoized on
+  failure, so a 502 can be retried immediately.
+
+These numbers in the table above were measured **before** these changes; re-run
+`wrangler tail --format json` and confirm the miss paths before quoting them.
+`/api/live` (18–33 ms) and the first standings 429 path (up to 59 ms) still do
+their full composition on a miss — only the paid plan raises that ceiling.
+
 ## Not done / blockers
 
 1. **Remaining cold-miss CPU** — `rows/doomsday` (11 ms), `/api/f1/schedule`

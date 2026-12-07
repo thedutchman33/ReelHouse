@@ -201,8 +201,14 @@ let tmdbActive = 0;
  * continuation (visible as a hung request and an intermittent 500).
  */
 async function withTmdbSlot<T>(run: () => Promise<T>): Promise<T> {
+  // Every wake-up is CPU, and a fan-out like the doomsday row queues sixteen
+  // calls through four slots, so a fixed 4 ms poll spent milliseconds just
+  // re-checking. Back off to 16 ms: a slot frees when a fetch completes
+  // (~150-400 ms), which is far coarser than either interval.
+  let pollMs = 4;
   while (tmdbActive >= TMDB_MAX_CONCURRENCY) {
-    await new Promise<void>((resolve) => setTimeout(resolve, 4));
+    await new Promise<void>((resolve) => setTimeout(resolve, pollMs));
+    pollMs = Math.min(pollMs * 2, 16);
   }
   tmdbActive += 1;
   try {

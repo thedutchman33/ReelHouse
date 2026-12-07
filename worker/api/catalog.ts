@@ -35,14 +35,18 @@ const MEDIA_TYPES: readonly MediaType[] = ["movie", "tv", "anime"];
  * on every home load whose only purpose was to unblock the artwork fetches.
  */
 export async function home(request: Request, ctx: ExecutionContext): Promise<Response> {
-  return cachedJson(request, ctx, { ttl: 300, stale: 3600 }, async () => {
+  // Fifteen minutes, not five: the hero is TMDB's weekly trending list and the
+  // rail is the daily watch-provider directory, so nothing here changes inside
+  // a 15-minute window. Every miss runs two TMDB calls and costs ~7 ms of the
+  // 10 ms budget; every hit costs well under 1 ms.
+  return cachedJson(request, ctx, { ttl: 900, stale: 86400 }, async () => {
     const [providers, items] = await Promise.all([
       getWatchProviders("US"),
       getHeroBase(),
     ]);
     return json(
       { providers, live: isLiveMetadata(), hero: { items } },
-      { ttl: 300, stale: 3600 }
+      { ttl: 900, stale: 86400 }
     );
   });
 }
@@ -111,13 +115,23 @@ export async function homeRow(
 ): Promise<Response> {
   const key = params.key;
   if (!isHomeRowKey(key)) return json({ error: "not_found" }, { status: 404 });
-  return cachedJson(request, ctx, { ttl: 300, stale: 3600 }, async () => {
+  // Policy is per row, because a row's rebuild cost is not its refresh rate:
+  //   trending / top10 — TMDB day and week feeds, genuinely fast-moving.
+  //   the rest         — rankings and genre shelves TMDB itself refreshes daily.
+  //   doomsday         — a fixed sixteen-title list that costs sixteen TMDB
+  //                      reads (11 ms CPU, the only row over the limit), yet its
+  //                      content barely moves, so six hours is honest.
+  // A miss is 5–11 ms of CPU; a hit is under 1 ms. On the Free plan the miss
+  // rate is what decides whether an invocation survives, so the slow rows must
+  // not re-derive themselves every five minutes per edge location.
+  const ttl = key === "doomsday" ? 21600 : key === "trending" || key === "top10" ? 300 : 1800;
+  return cachedJson(request, ctx, { ttl, stale: 86400 }, async () => {
     const row = await getHomeRow(key);
     if (!row) return json({ error: "not_found" }, { status: 404 });
     // The card rail never renders an overview, and the synopsis is the bulk of
     // each row's bytes. Detail responses keep it; rows do not ship it.
     const items = row.items.map(({ overview: _overview, ...item }) => item);
-    return json({ ...row, items }, { ttl: 300, stale: 3600 });
+    return json({ ...row, items }, { ttl, stale: 86400 });
   });
 }
 

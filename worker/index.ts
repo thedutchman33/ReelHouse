@@ -208,9 +208,12 @@ async function materialize(response: Response): Promise<Response> {
 }
 
 async function withCookies(response: Response): Promise<Response> {
-  const buffered = await materialize(response);
+  // Buffering is only needed to merge Set-Cookie onto the response. Doing it
+  // unconditionally copied every API body into memory (the home payload is
+  // ~200 KB) on a plan where CPU is metered in milliseconds.
   const setCookies = drainSetCookies();
-  if (setCookies.length === 0) return secure(buffered);
+  if (setCookies.length === 0) return secure(response);
+  const buffered = await materialize(response);
   const headers = new Headers(buffered.headers);
   for (const cookie of setCookies) headers.append("Set-Cookie", cookie);
   return secure(

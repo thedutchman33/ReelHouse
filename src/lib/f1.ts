@@ -124,8 +124,41 @@ function sessionRank(name: string): number {
   return idx === -1 ? 99 : idx;
 }
 
+/**
+ * One built calendar per isolate.
+ *
+ * `/api/f1/schedule`, `/api/live` and the session centre all need the same
+ * year, and every rebuild re-parses OpenF1's full meetings + sessions payloads
+ * and re-runs the round/test loops — 5–30 ms of the Free plan's 10 ms budget.
+ * Five minutes is the window `of1` already asks upstream to revalidate, so the
+ * memo cannot serve data older than the fetches themselves would.
+ */
+const scheduleCache = new Map<number, { at: number; data: F1Schedule }>();
+const scheduleInFlight = new Map<number, Promise<F1Schedule | null>>();
+const SCHEDULE_TTL = 5 * 60 * 1000;
+
+export async function getF1Schedule(
+  year = new Date().getUTCFullYear()
+): Promise<F1Schedule | null> {
+  const hit = scheduleCache.get(year);
+  if (hit && Date.now() - hit.at < SCHEDULE_TTL) return hit.data;
+  // Concurrent callers (the home page asks for the badge while the F1 page
+  // loads) share one build.
+  const pending = scheduleInFlight.get(year);
+  if (pending) return pending;
+  const load = (async () => {
+    const built = await buildF1Schedule(year);
+    // Never memo a failure: the route answers 502, which is not edge-cached, so
+    // the next attempt must be allowed to reach OpenF1 again.
+    if (built) scheduleCache.set(year, { at: Date.now(), data: built });
+    return built;
+  })().finally(() => scheduleInFlight.delete(year));
+  scheduleInFlight.set(year, load);
+  return load;
+}
+
 /** Build the season model from OpenF1's meetings + sessions. */
-export async function getF1Schedule(year = new Date().getUTCFullYear()): Promise<F1Schedule | null> {
+async function buildF1Schedule(year: number): Promise<F1Schedule | null> {
   const [meetings, sessions] = await Promise.all([
     of1<F1Meeting[]>(`/meetings?year=${year}`, 60 * 5),
     of1<F1Session[]>(`/sessions?year=${year}`, 60 * 5),

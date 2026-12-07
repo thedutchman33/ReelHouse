@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img" aria-label="Reelhouse system map: browser, Cloudflare Worker and the sources behind it">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a0c0b"/>
+      <stop offset="1" stop-color="#0d100f"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#111614"/>
+      <stop offset="1" stop-color="#0c100f"/>
+    </linearGradient>
+    <linearGradient id="panelAccent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f1a16"/>
+      <stop offset="1" stop-color="#0b1210"/>
+    </linearGradient>
+    <linearGradient id="rule" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#10b981" stop-opacity="0"/>
+      <stop offset="0.35" stop-color="#10b981" stop-opacity="0.8"/>
+      <stop offset="0.7" stop-color="#e11d2a" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#e11d2a" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#ffffff" stroke-opacity="0.032" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#10b981"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="660" fill="url(#bg)"/>
+  <rect width="1200" height="660" fill="url(#grid)"/>
+
+  <text x="44" y="52" font-family="'JetBrains Mono',Consolas,monospace" font-size="12" font-weight="700" letter-spacing="4" fill="#34d399">SYSTEM MAP</text>
+  <text x="44" y="90" font-family="'Arial Black',Arial,sans-serif" font-size="31" font-weight="900" fill="#f4f6f5">One SPA. One Worker. No server to babysit.</text>
+  <text x="44" y="117" font-family="Arial,Helvetica,sans-serif" font-size="15" fill="#8a958f">Static shell from the CDN, every dynamic byte from a cached Worker route.</text>
+
+  <!-- VIEWER -->
+  <g>
+    <rect x="32" y="140" width="290" height="418" rx="16" fill="url(#panel)" stroke="#1c2422"/>
+    <text x="56" y="173" font-family="'JetBrains Mono',Consolas,monospace" font-size="12.5" font-weight="700" letter-spacing="2.6" fill="#6f7c76">VIEWER</text>
+    <g font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#e7ebe9">
+      <rect x="56" y="192" width="242" height="62" rx="11" fill="#141a18" stroke="#202926"/>
+      <text x="76" y="219">React 19 SPA</text>
+      <text x="76" y="239" font-size="13" fill="#8b9892">route-level chunks</text>
+
+      <rect x="56" y="268" width="242" height="62" rx="11" fill="#141a18" stroke="#202926"/>
+      <text x="76" y="295">Your library</text>
+      <text x="76" y="315" font-size="13" fill="#8b9892">localStorage first</text>
+
+      <rect x="56" y="344" width="242" height="62" rx="11" fill="#141a18" stroke="#202926"/>
+      <text x="76" y="371">Player surfaces</text>
+      <text x="76" y="391" font-size="13" fill="#8b9892">14 sources &#183; sandboxed iframes</text>
+
+      <rect x="56" y="420" width="242" height="62" rx="11" fill="#141a18" stroke="#202926"/>
+      <text x="76" y="447">Resume anywhere</text>
+      <text x="76" y="467" font-size="13" fill="#8b9892">one entry per title</text>
+
+      <rect x="56" y="496" width="242" height="44" rx="11" fill="#141a18" stroke="#202926"/>
+      <text x="76" y="524" font-size="14.5">Calendar &amp; alerts</text>
+    </g>
+  </g>
+
+  <!-- WORKER -->
+  <g>
+    <rect x="352" y="140" width="486" height="418" rx="16" fill="url(#panelAccent)" stroke="#1d3a31"/>
+    <rect x="352" y="140" width="486" height="3" rx="1.5" fill="#10b981" fill-opacity="0.55"/>
+    <text x="376" y="173" font-family="'JetBrains Mono',Consolas,monospace" font-size="12.5" font-weight="700" letter-spacing="2.6" fill="#34d399">CLOUDFLARE EDGE</text>
+
+    <rect x="376" y="192" width="438" height="74" rx="11" fill="#0e1513" stroke="#20302b"/>
+    <text x="396" y="220" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#e7ebe9">Static SPA assets</text>
+    <text x="396" y="241" font-family="'JetBrains Mono',Consolas,monospace" font-size="12.5" fill="#8b9892">4,857 files &#183; CF-Cache-Status: HIT</text>
+
+    <rect x="376" y="284" width="438" height="150" rx="11" fill="#0f1a16" stroke="#255045"/>
+    <text x="396" y="312" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#f2f7f4">API Worker</text>
+    <text x="396" y="333" font-family="'JetBrains Mono',Consolas,monospace" font-size="12.5" fill="#8b9892">41 route files &#183; 12 home rows</text>
+    <g font-family="'JetBrains Mono',Consolas,monospace" font-size="12.5" fill="#a8bcb4">
+      <text x="396" y="360">/api/home/rows/:key</text>
+      <text x="396" y="381">/api/f1/schedule &#183; /api/live</text>
+      <text x="396" y="402">/api/cricket &#183; /api/trailers</text>
+      <text x="396" y="423">headers &#183; 200 req/min limiter</text>
+    </g>
+
+    <rect x="376" y="462" width="438" height="70" rx="11" fill="#0e1513" stroke="#20302b"/>
+    <text x="396" y="490" font-family="Arial,Helvetica,sans-serif" font-size="16" fill="#e7ebe9">Edge cache</text>
+    <text x="396" y="511" font-family="'JetBrains Mono',Consolas,monospace" font-size="12.5" fill="#8b9892">s-maxage + stale-while-revalidate</text>
+  </g>
+
+  <!-- SOURCES -->
+  <g>
+    <rect x="872" y="140" width="296" height="418" rx="16" fill="url(#panel)" stroke="#1c2422"/>
+    <text x="896" y="173" font-family="'JetBrains Mono',Consolas,monospace" font-size="12.5" font-weight="700" letter-spacing="2.6" fill="#6f7c76">SOURCES</text>
+
+    <g font-family="Arial,Helvetica,sans-serif" font-size="14.5" fill="#e2e8e5">
+      <g stroke="#1e2a26">
+        <rect x="896" y="188" width="248" height="34" rx="9" fill="#131917"/>
+        <rect x="896" y="228" width="248" height="34" rx="9" fill="#131917"/>
+        <rect x="896" y="268" width="248" height="34" rx="9" fill="#131917"/>
+        <rect x="896" y="308" width="248" height="34" rx="9" fill="#131917"/>
+        <rect x="896" y="348" width="248" height="34" rx="9" fill="#131917"/>
+        <rect x="896" y="388" width="248" height="34" rx="9" fill="#131917"/>
+        <rect x="896" y="428" width="248" height="34" rx="9" fill="#131917"/>
+        <rect x="896" y="468" width="248" height="34" rx="9" fill="#131917"/>
+        <rect x="896" y="508" width="248" height="34" rx="9" fill="#131917"/>
+      </g>
+      <text x="914" y="210">TMDB</text>
+      <text x="914" y="250">AniList &#183; Supabase relay</text>
+      <text x="914" y="290">OpenF1</text>
+      <text x="914" y="330">GP-Tempo archive</text>
+      <text x="914" y="370">F1 live timing (SignalR)</text>
+      <text x="914" y="410">BCCI &#183; ICC</text>
+      <text x="914" y="450">Cricsheet &#183; 9,968 matches</text>
+      <text x="914" y="490">Supabase auth</text>
+      <text x="914" y="530">Moctale &#183; OpenSubtitles</text>
+    </g>
+  </g>
+
+  <!-- flows -->
+  <g stroke="#10b981" stroke-width="1.8" fill="none">
+    <path d="M322 368 H352" marker-end="url(#arrow)"/>
+    <path d="M838 368 H872" marker-end="url(#arrow)"/>
+  </g>
+  <text x="337" y="357" text-anchor="middle" font-family="'JetBrains Mono',Consolas,monospace" font-size="10.5" letter-spacing="1.2" fill="#6f8f83">HTTPS</text>
+  <text x="855" y="357" text-anchor="middle" font-family="'JetBrains Mono',Consolas,monospace" font-size="10.5" letter-spacing="1.2" fill="#6f8f83">CACHED</text>
+
+  <!-- footer band -->
+  <rect x="32" y="578" width="1136" height="44" rx="12" fill="#0f1513" stroke="#1d2925"/>
+  <text x="56" y="606" font-family="'JetBrains Mono',Consolas,monospace" font-size="12" letter-spacing="1.3" fill="#a8bcb4">ONE CATALOGUE, TWO RUNTIMES &#8212; src/config/*.ts IS IN THE BUNDLE, NOT 132 ENV VARS</text>
+
+  <rect x="32" y="646" width="1136" height="1.4" fill="url(#rule)"/>
+</svg>

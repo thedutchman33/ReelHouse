@@ -1,59 +1,104 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240" role="img" aria-label="Reelhouse — stream films and series">
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="440" viewBox="0 0 1440 440" role="img" aria-label="Reelhouse — films, series, anime, motorsport, cricket and games in one tab">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#0a0c0b"/>
-      <stop offset="0.5" stop-color="#111212"/>
+      <stop offset="0.55" stop-color="#101413"/>
       <stop offset="1" stop-color="#0a0c0b"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.65">
-      <stop offset="0" stop-color="#10b981" stop-opacity="0.14"/>
+    <radialGradient id="glowLeft" cx="0.14" cy="0.18" r="0.62">
+      <stop offset="0" stop-color="#10b981" stop-opacity="0.22"/>
       <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="accentline" x1="0" y1="0" x2="1" y2="0">
+    <radialGradient id="glowRight" cx="0.86" cy="0.82" r="0.6">
+      <stop offset="0" stop-color="#e11d2a" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#e11d2a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rule" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#10b981" stop-opacity="0"/>
-      <stop offset="0.5" stop-color="#10b981"/>
-      <stop offset="1" stop-color="#f40612" stop-opacity="0"/>
+      <stop offset="0.32" stop-color="#10b981" stop-opacity="0.85"/>
+      <stop offset="0.68" stop-color="#e11d2a" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#e11d2a" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="redline" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#f40612" stop-opacity="0"/>
-      <stop offset="0.5" stop-color="#f40612" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#f40612" stop-opacity="0"/>
+    <linearGradient id="posterA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16332b"/>
+      <stop offset="1" stop-color="#0b1512"/>
     </linearGradient>
+    <linearGradient id="posterB" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a1013"/>
+      <stop offset="1" stop-color="#120b0c"/>
+    </linearGradient>
+    <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M60 0H0V60" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
   </defs>
 
-  <rect width="1200" height="240" fill="url(#bg)"/>
-  <rect width="1200" height="240" fill="url(#glow)"/>
+  <rect width="1440" height="440" fill="url(#bg)"/>
+  <rect width="1440" height="440" fill="url(#grid)"/>
+  <rect width="1440" height="440" fill="url(#glowLeft)"/>
+  <rect width="1440" height="440" fill="url(#glowRight)"/>
 
-  <!-- film-strip perforations -->
-  <g fill="#1d211f">
-    <rect y="10" width="1200" height="22"/>
-    <rect y="208" width="1200" height="22"/>
-  </g>
-  <g fill="#2a2f2c">
-    <!-- top perforations -->
-    <rect x="24"  y="14" width="30" height="14" rx="3"/><rect x="86"  y="14" width="30" height="14" rx="3"/><rect x="148" y="14" width="30" height="14" rx="3"/><rect x="210" y="14" width="30" height="14" rx="3"/><rect x="272" y="14" width="30" height="14" rx="3"/><rect x="334" y="14" width="30" height="14" rx="3"/><rect x="396" y="14" width="30" height="14" rx="3"/><rect x="458" y="14" width="30" height="14" rx="3"/><rect x="520" y="14" width="30" height="14" rx="3"/><rect x="582" y="14" width="30" height="14" rx="3"/><rect x="644" y="14" width="30" height="14" rx="3"/><rect x="706" y="14" width="30" height="14" rx="3"/><rect x="768" y="14" width="30" height="14" rx="3"/><rect x="830" y="14" width="30" height="14" rx="3"/><rect x="892" y="14" width="30" height="14" rx="3"/><rect x="954" y="14" width="30" height="14" rx="3"/><rect x="1016" y="14" width="30" height="14" rx="3"/><rect x="1078" y="14" width="30" height="14" rx="3"/><rect x="1140" y="14" width="30" height="14" rx="3"/>
-    <!-- bottom perforations -->
-    <rect x="24"  y="212" width="30" height="14" rx="3"/><rect x="86"  y="212" width="30" height="14" rx="3"/><rect x="148" y="212" width="30" height="14" rx="3"/><rect x="210" y="212" width="30" height="14" rx="3"/><rect x="272" y="212" width="30" height="14" rx="3"/><rect x="334" y="212" width="30" height="14" rx="3"/><rect x="396" y="212" width="30" height="14" rx="3"/><rect x="458" y="212" width="30" height="14" rx="3"/><rect x="520" y="212" width="30" height="14" rx="3"/><rect x="582" y="212" width="30" height="14" rx="3"/><rect x="644" y="212" width="30" height="14" rx="3"/><rect x="706" y="212" width="30" height="14" rx="3"/><rect x="768" y="212" width="30" height="14" rx="3"/><rect x="830" y="212" width="30" height="14" rx="3"/><rect x="892" y="212" width="30" height="14" rx="3"/><rect x="954" y="212" width="30" height="14" rx="3"/><rect x="1016" y="212" width="30" height="14" rx="3"/><rect x="1078" y="212" width="30" height="14" rx="3"/><rect x="1140" y="212" width="30" height="14" rx="3"/>
+  <!-- edge posters -->
+  <g opacity="0.62">
+    <g transform="translate(82 250) rotate(-11)">
+      <rect x="-72" y="-104" width="144" height="208" rx="14" fill="url(#posterA)" stroke="#1f2d29" stroke-width="1.2"/>
+      <rect x="-52" y="-84" width="104" height="2" rx="1" fill="#10b981" fill-opacity="0.35"/>
+      <rect x="-52" y="56" width="64" height="2" rx="1" fill="#ffffff" fill-opacity="0.16"/>
+      <rect x="-52" y="68" width="40" height="2" rx="1" fill="#ffffff" fill-opacity="0.1"/>
+    </g>
+    <g transform="translate(26 316) rotate(9)">
+      <rect x="-58" y="-82" width="116" height="164" rx="12" fill="#0d1614" stroke="#1b2723" stroke-width="1.2"/>
+    </g>
+    <g transform="translate(1358 226) rotate(11)">
+      <rect x="-72" y="-104" width="144" height="208" rx="14" fill="url(#posterB)" stroke="#331a1c" stroke-width="1.2"/>
+      <circle cx="0" cy="0" r="21" fill="none" stroke="#e11d2a" stroke-opacity="0.75" stroke-width="2"/>
+      <path d="M-6 -10 L14 0 L-6 10 Z" fill="#e11d2a" fill-opacity="0.9"/>
+    </g>
+    <g transform="translate(1420 310) rotate(-9)">
+      <rect x="-58" y="-82" width="116" height="164" rx="12" fill="#101011" stroke="#241a1b" stroke-width="1.2"/>
+    </g>
   </g>
 
-  <!-- red reel mark -->
-  <g transform="translate(300,118) scale(1.9)" fill="none" stroke="#f40612" stroke-width="2.4">
-    <circle r="20"/>
-    <circle r="3.6" fill="#f40612" stroke="none"/>
-    <circle cy="-11" r="3" fill="#f40612" stroke="none"/>
-    <circle cy="11" r="3" fill="#f40612" stroke="none"/>
-    <circle cx="-11" r="3" fill="#f40612" stroke="none"/>
-    <circle cx="11" r="3" fill="#f40612" stroke="none"/>
+  <!-- film perforations -->
+  <g fill="#151917">
+    <rect x="0" y="0" width="1440" height="26"/>
+    <rect x="0" y="414" width="1440" height="26"/>
+  </g>
+  <g fill="#232a27">
+    <rect x="26" y="9" width="30" height="9" rx="3"/><rect x="86" y="9" width="30" height="9" rx="3"/><rect x="146" y="9" width="30" height="9" rx="3"/><rect x="206" y="9" width="30" height="9" rx="3"/><rect x="266" y="9" width="30" height="9" rx="3"/><rect x="326" y="9" width="30" height="9" rx="3"/><rect x="386" y="9" width="30" height="9" rx="3"/><rect x="446" y="9" width="30" height="9" rx="3"/><rect x="506" y="9" width="30" height="9" rx="3"/><rect x="566" y="9" width="30" height="9" rx="3"/><rect x="626" y="9" width="30" height="9" rx="3"/><rect x="686" y="9" width="30" height="9" rx="3"/><rect x="746" y="9" width="30" height="9" rx="3"/><rect x="806" y="9" width="30" height="9" rx="3"/><rect x="866" y="9" width="30" height="9" rx="3"/><rect x="926" y="9" width="30" height="9" rx="3"/><rect x="986" y="9" width="30" height="9" rx="3"/><rect x="1046" y="9" width="30" height="9" rx="3"/><rect x="1106" y="9" width="30" height="9" rx="3"/><rect x="1166" y="9" width="30" height="9" rx="3"/><rect x="1226" y="9" width="30" height="9" rx="3"/><rect x="1286" y="9" width="30" height="9" rx="3"/><rect x="1346" y="9" width="30" height="9" rx="3"/><rect x="1406" y="9" width="30" height="9" rx="3"/>
+    <rect x="26" y="422" width="30" height="9" rx="3"/><rect x="86" y="422" width="30" height="9" rx="3"/><rect x="146" y="422" width="30" height="9" rx="3"/><rect x="206" y="422" width="30" height="9" rx="3"/><rect x="266" y="422" width="30" height="9" rx="3"/><rect x="326" y="422" width="30" height="9" rx="3"/><rect x="386" y="422" width="30" height="9" rx="3"/><rect x="446" y="422" width="30" height="9" rx="3"/><rect x="506" y="422" width="30" height="9" rx="3"/><rect x="566" y="422" width="30" height="9" rx="3"/><rect x="626" y="422" width="30" height="9" rx="3"/><rect x="686" y="422" width="30" height="9" rx="3"/><rect x="746" y="422" width="30" height="9" rx="3"/><rect x="806" y="422" width="30" height="9" rx="3"/><rect x="866" y="422" width="30" height="9" rx="3"/><rect x="926" y="422" width="30" height="9" rx="3"/><rect x="986" y="422" width="30" height="9" rx="3"/><rect x="1046" y="422" width="30" height="9" rx="3"/><rect x="1106" y="422" width="30" height="9" rx="3"/><rect x="1166" y="422" width="30" height="9" rx="3"/><rect x="1226" y="422" width="30" height="9" rx="3"/><rect x="1286" y="422" width="30" height="9" rx="3"/><rect x="1346" y="422" width="30" height="9" rx="3"/><rect x="1406" y="422" width="30" height="9" rx="3"/>
   </g>
 
   <!-- wordmark -->
-  <g transform="skewX(-8)" font-family="'Arial Black',Arial,sans-serif" font-weight="900" font-size="78" letter-spacing="3">
-    <text x="380" y="138" fill="#ffffff">REEL</text>
-    <text x="613" y="138" fill="#f40612">HOUSE</text>
+  <g text-anchor="middle">
+    <text x="720" y="98" font-family="'JetBrains Mono',Consolas,monospace" font-size="15" font-weight="700" letter-spacing="7" fill="#34d399">STREAM &#183; TRACK &#183; RACE &#183; PLAY</text>
+
+    <g transform="translate(720 0) skewX(-7) translate(-720 0)" font-family="'Arial Black',Arial,sans-serif" font-weight="900" letter-spacing="1">
+      <text x="712" y="212" font-size="106" fill="#f7f9f8">REEL<tspan fill="#e11d2a">HOUSE</tspan></text>
+    </g>
+
+    <text x="720" y="266" font-family="Arial,Helvetica,sans-serif" font-size="23" letter-spacing="0.4" fill="#d7ded9">Films, series, anime, live sport and games &#8212; one tab.</text>
   </g>
 
-  <!-- accent lines + tagline -->
-  <rect x="120" y="162" width="960" height="2" fill="url(#accentline)"/>
-  <text x="600" y="192" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="15" letter-spacing="7" fill="#10b981">STREAM FILMS &amp; SERIES · DISCOVER · WATCHLIST · CONTINUE</text>
-  <rect x="120" y="200" width="960" height="1.5" fill="url(#redline)"/>
+  <!-- chips -->
+  <g font-family="'JetBrains Mono',Consolas,monospace" font-size="15" font-weight="700" letter-spacing="1.2">
+    <g>
+      <rect x="309" y="296" width="310" height="40" rx="20" fill="#0d1614" stroke="#1e332c"/>
+      <text x="464" y="322" text-anchor="middle" fill="#5eead4">CLOUDFLARE WORKERS &#183; FREE</text>
+    </g>
+    <g>
+      <rect x="633" y="296" width="140" height="40" rx="20" fill="#0d1614" stroke="#1e332c"/>
+      <text x="703" y="322" text-anchor="middle" fill="#b9c4be">514 TESTS</text>
+    </g>
+    <g>
+      <rect x="787" y="296" width="150" height="40" rx="20" fill="#0d1614" stroke="#1e332c"/>
+      <text x="862" y="322" text-anchor="middle" fill="#b9c4be">14 SOURCES</text>
+    </g>
+    <g>
+      <rect x="951" y="296" width="180" height="40" rx="20" fill="#0d1614" stroke="#1e332c"/>
+      <text x="1041" y="322" text-anchor="middle" fill="#b9c4be">42 F1 SERVERS</text>
+    </g>
+  </g>
+
+  <rect x="300" y="364" width="840" height="1.5" fill="url(#rule)"/>
+  <text x="720" y="392" text-anchor="middle" font-family="'JetBrains Mono',Consolas,monospace" font-size="13" letter-spacing="2.6" fill="#6b7671">REELHOUSE.ME</text>
 </svg>
