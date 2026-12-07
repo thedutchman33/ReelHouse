@@ -35,7 +35,11 @@
     "directory": "./web-dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/auth/*"]
+    // /revibe is the one client route with its own Open Graph card: the
+    // Worker rewrites that page's preview tags before returning index.html
+    // (worker/index.ts). Every other route still goes straight to the asset
+    // layer, free of Worker invocations.
+    "run_worker_first": ["/api/*", "/auth/*", "/revibe", "/revibe/"]
   },
   // Custom domains for the apex and www. Cloudflare owns the DNS records for
   // these, so nothing has to stay proxied by hand.

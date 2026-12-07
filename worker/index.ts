@@ -68,6 +68,94 @@ function secure(response: Response): Response {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Per-route link previews.
+//
+// The SPA is a single document, so every client route inherits index.html's
+// <head> and therefore its Open Graph card. Routes listed here get their own
+// card: the Worker takes the request first (see `run_worker_first` in
+// wrangler.jsonc), pulls that same built index.html from the asset layer and
+// rewrites only the preview tags. The body is untouched, so the client router
+// still boots exactly as before — no second HTML file to keep in sync with the
+// hashed bundle names.
+//
+// Cards are JPEG only. WhatsApp's image fetcher is the strictest consumer of
+// these and renders JPEG reliably; images stay 1200x630 and well under its
+// 300 KB practical ceiling.
+interface RoutePreview {
+  title: string;
+  description: string;
+  url: string;
+  image: string;
+  imageAlt: string;
+}
+
+const ROUTE_PREVIEWS: Record<string, RoutePreview> = {
+  // ReVibe — the music-app landing page served by the same SPA shell.
+  "/revibe": {
+    title: "ReVibe | REELHOUSE",
+    description:
+      "ReVibe — a free music player for Android, iOS, Windows, macOS and Linux. Ad-free playback, synced lyrics, casting and offline listening on every screen.",
+    url: "https://reelhouse.me/revibe",
+    image: "https://reelhouse.me/og-revibe.jpg",
+    imageAlt: "ReVibe — no ads, no clutter, just your music",
+  },
+};
+
+async function withRoutePreview(
+  request: Request,
+  env: Env,
+  url: URL,
+  preview: RoutePreview
+): Promise<Response> {
+  const shell = await env.ASSETS.fetch(
+    new Request(new URL("/", url), {
+      headers: { accept: "text/html", "user-agent": request.headers.get("user-agent") ?? "" },
+    })
+  );
+  // Anything other than the SPA document (a 404, a redirect to a real file) is
+  // served as-is: a preview is never worth inventing a page for.
+  if (!shell.ok || !(shell.headers.get("content-type") ?? "").includes("text/html")) {
+    return secure(shell);
+  }
+
+  const setAttribute = (name: string, value: string) => ({
+    element(element: HTMLRewriterElement) {
+      element.setAttribute(name, value);
+    },
+  });
+
+  const rewritten = new HTMLRewriter()
+    .on("title", {
+      element(element) {
+        element.setInnerContent(preview.title);
+      },
+    })
+    .on('meta[name="description"]', setAttribute("content", preview.description))
+    .on('meta[property="og:title"]', setAttribute("content", preview.title))
+    .on('meta[property="og:description"]', setAttribute("content", preview.description))
+    .on('meta[property="og:url"]', setAttribute("content", preview.url))
+    .on('meta[property="og:image"]', setAttribute("content", preview.image))
+    .on('meta[property="og:image:alt"]', setAttribute("content", preview.imageAlt))
+    .on('meta[name="twitter:title"]', setAttribute("content", preview.title))
+    .on('meta[name="twitter:description"]', setAttribute("content", preview.description))
+    .on('meta[name="twitter:image"]', setAttribute("content", preview.image))
+    .on('link[rel="canonical"]', setAttribute("href", preview.url))
+    .transform(shell);
+
+  // The rewrite changes the document, so the asset layer's ETag no longer
+  // describes it.
+  const headers = new Headers(rewritten.headers);
+  headers.delete("etag");
+  return secure(
+    new Response(rewritten.body, {
+      status: rewritten.status,
+      statusText: rewritten.statusText,
+      headers,
+    })
+  );
+}
+
 /** Paths that must never consume the visitor's API allowance. */
 const RATE_LIMIT_EXEMPT = new Set(["/api/health"]);
 
@@ -243,6 +331,11 @@ export default {
       const response = await runWithRequest(request, () => handleAuth(request, env));
       return withCookies(response);
     }
+
+    // Routes with their own Open Graph card (`run_worker_first` sends them
+    // here instead of straight to the asset layer).
+    const preview = ROUTE_PREVIEWS[url.pathname.replace(/\/+$/, "")];
+    if (preview) return withRoutePreview(request, env, url, preview);
 
     // Static assets, including the SPA fallback for client routes.
     return env.ASSETS.fetch(request);

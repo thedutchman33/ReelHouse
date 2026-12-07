@@ -26,10 +26,14 @@
       content="Films, series, anime, live Formula 1 and cricket, and browser games — one tab. Track what you watch and pick up exactly where you left off."
     />
     <meta property="og:url" content="https://reelhouse.me/" />
-    <!-- Absolute HTTPS URL, 1200x630 (1.91:1), served from public/og-image.png.
+    <!-- Absolute HTTPS URL, 1200x630 (1.91:1), served from public/og-image.jpg.
          Every crawler below ingests this from the static HTML; none of them run
-         the SPA, so nothing here may move into client code. -->
-    <meta property="og:image" content="https://reelhouse.me/og-image.png" />
+         the SPA, so nothing here may move into client code.
+         JPEG, not the PNG beside it (og-image.png, kept as the lossless
+         master): WhatsApp's fetcher renders the JPEG reliably at 43 KB, and
+         the indexed-colour PNG with an alpha palette did not. -->
+    <meta property="og:image" content="https://reelhouse.me/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
@@ -42,7 +46,7 @@
       name="twitter:description"
       content="Films, series, anime, live Formula 1 and cricket, and browser games — one tab. Track what you watch and pick up exactly where you left off."
     />
-    <meta name="twitter:image" content="https://reelhouse.me/og-image.png" />
+    <meta name="twitter:image" content="https://reelhouse.me/og-image.jpg" />
 
     <!-- Inter (variable) + Bebas Neue are self-hosted in web/src/fonts.css:
          no render-blocking third-party stylesheet on the critical path. -->

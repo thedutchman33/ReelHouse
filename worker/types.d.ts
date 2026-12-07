@@ -14,6 +14,27 @@ interface CacheStorage {
   default: Cache;
 }
 
+/**
+ * HTMLRewriter, used by worker/index.ts to give a route its own preview tags
+ * without shipping a second copy of index.html. Only the element handler is
+ * declared; the runtime API is far larger.
+ */
+interface HTMLRewriterElement {
+  getAttribute(name: string): string | null;
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+  setInnerContent(content: string): void;
+}
+
+interface HTMLRewriterHandler {
+  element?(element: HTMLRewriterElement): void;
+}
+
+declare class HTMLRewriter {
+  on(selector: string, handlers: HTMLRewriterHandler): HTMLRewriter;
+  transform(response: Response): Response;
+}
+
 /** Rate Limiting binding (top-level `ratelimits` in wrangler.jsonc). */
 interface RateLimit {
   limit(options: { key: string; delta?: number }): Promise<{ success: boolean }>;
