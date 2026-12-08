@@ -57,13 +57,22 @@ export default function StandingsCentre() {
     fetch(`/api/f1/standings?season=${season}`, { signal: controller.signal })
       .then(async (res) => {
         const body = (await res.json().catch(() => ({}))) as {
+          season?: number;
           payload?: SeasonPayload;
           seasons?: number[];
           error?: string;
         };
         if (!res.ok || !body.payload) throw new Error(body.error ?? `Standings request failed (${res.status})`);
         payloadCache.set(season, body.payload);
+        payloadCache.set(body.payload.season, body.payload);
         if (Array.isArray(body.seasons) && body.seasons.length) setSeasons(body.seasons);
+        // Off-season the server keeps the latest completed championship on
+        // screen; follow the season it resolved so the header and selector
+        // never disagree with the table.
+        if (typeof body.season === "number" && body.season !== season) {
+          setSeason(body.season);
+          return;
+        }
         setPayload(body.payload);
       })
       .catch((err: unknown) => {

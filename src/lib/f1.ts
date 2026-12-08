@@ -1,5 +1,6 @@
 import "server-only";
 import { getRawCircuitFrame } from "@/lib/circuit";
+import { F1_SCHEDULE_2027_GZ } from "@/data/f1-schedule-2027";
 import { F1_SCHEDULE_2026_GZ } from "@/data/f1-schedule-2026";
 import { f1DriverHeadshot } from "@/data/f1-driver-headshots";
 import { gunzipJson } from "@/lib/gzip-json";
@@ -137,23 +138,54 @@ const scheduleCache = new Map<number, { at: number; data: F1Schedule }>();
 const scheduleInFlight = new Map<number, Promise<F1Schedule | null>>();
 const SCHEDULE_TTL = 5 * 60 * 1000;
 
-export async function getF1Schedule(
-  year = new Date().getUTCFullYear()
-): Promise<F1Schedule | null> {
-  const hit = scheduleCache.get(year);
+/**
+ * The season the page shows when the caller names none.
+ *
+ * Normally the current calendar year. Once its last session has ended and the
+ * next calendar is published, the page rolls onto the new season — otherwise
+ * `nextSession` is null and the hero/calendar cards have nothing to render
+ * between the finale and the next opener. Memoised like the calendars.
+ */
+const activeSeasonCache = new Map<number, { at: number; year: number }>();
+
+async function resolveF1Season(): Promise<number> {
+  const now = Date.now();
+  const calendarYear = new Date(now).getUTCFullYear();
+  const hit = activeSeasonCache.get(calendarYear);
+  if (hit && now - hit.at < SCHEDULE_TTL) return hit.year;
+
+  let year = calendarYear;
+  const current = await getF1Schedule(calendarYear);
+  if (!current?.rounds.length) {
+    // This year's calendar isn't published yet — keep the last season on
+    // screen rather than blanking the page.
+    year = calendarYear - 1;
+  } else if (!current.nextSession) {
+    // The season is complete. Roll onto next year's calendar if it exists, so
+    // the countdown targets the new opener.
+    const next = await getF1Schedule(calendarYear + 1);
+    if (next?.rounds.length && next.nextSession) year = calendarYear + 1;
+  }
+  activeSeasonCache.set(calendarYear, { at: now, year });
+  return year;
+}
+
+export async function getF1Schedule(year?: number): Promise<F1Schedule | null> {
+  const season = year ?? (await resolveF1Season());
+  const hit = scheduleCache.get(season);
   if (hit && Date.now() - hit.at < SCHEDULE_TTL) return hit.data;
   // Concurrent callers (the home page asks for the badge while the F1 page
   // loads) share one build.
-  const pending = scheduleInFlight.get(year);
+  const pending = scheduleInFlight.get(season);
   if (pending) return pending;
   const load = (async () => {
-    const built = await buildF1Schedule(year);
+    const built = await buildF1Schedule(season);
     // Never memo a failure: the route answers 502, which is not edge-cached, so
     // the next attempt must be allowed to reach OpenF1 again.
-    if (built) scheduleCache.set(year, { at: Date.now(), data: built });
+    if (built) scheduleCache.set(season, { at: Date.now(), data: built });
     return built;
-  })().finally(() => scheduleInFlight.delete(year));
-  scheduleInFlight.set(year, load);
+  })().finally(() => scheduleInFlight.delete(season));
+  scheduleInFlight.set(season, load);
   return load;
 }
 
@@ -268,29 +300,39 @@ function sessionEnd(session: F1Session): number {
 }
 
 /**
- * A complete OpenF1 calendar captured from production (all meeting imagery,
- * circuit links, real keys and session ends). It is only used while OpenF1
+ * Complete OpenF1 calendars captured from production (all meeting imagery,
+ * circuit links, real keys and session ends). They are only used while OpenF1
  * refuses keyless traffic during a live session; the fields are the ones the
- * F1 page renders, so the fallback keeps the same UI. Refresh it with:
- *   curl -s https://reelhouse.me/api/f1/schedule -o src/data/f1-schedule-2026.json
+ * F1 page renders, so the fallback keeps the same UI. Each file documents its
+ * own refresh command.
  */
-let snapshotRequest: Promise<F1Schedule | null> | null = null;
+const SNAPSHOT_CALENDARS = [F1_SCHEDULE_2027_GZ, F1_SCHEDULE_2026_GZ];
+let snapshotRequest: Promise<F1Schedule[]> | null = null;
 
 /** Lazy gzip decode; only paid when OpenF1 refuses keyless traffic. */
-function loadSnapshot(): Promise<F1Schedule | null> {
-  snapshotRequest ??= gunzipJson<F1Schedule>(F1_SCHEDULE_2026_GZ).catch(() => null);
+function loadSnapshots(): Promise<F1Schedule[]> {
+  snapshotRequest ??= Promise.all(
+    SNAPSHOT_CALENDARS.map((gz) => gunzipJson<F1Schedule>(gz).catch(() => null))
+  ).then((calendars) =>
+    calendars.filter((calendar): calendar is F1Schedule => !!calendar?.rounds?.length)
+  );
   return snapshotRequest;
+}
+
+function loadSnapshot(year: number): Promise<F1Schedule | null> {
+  return loadSnapshots().then((calendars) => calendars.find((c) => c.year === year) ?? null);
 }
 
 /** Resolve a session key from the captured calendar (used by archive fallbacks). */
 export async function getF1SessionByKey(sessionKey: number): Promise<F1Session | null> {
-  const current = await loadSnapshot();
-  if (current) {
-    for (const round of current.rounds) {
+  // Snapshots cover more than the active season, so a key from the previous
+  // championship still resolves after the calendar rolls over.
+  for (const snapshot of await loadSnapshots()) {
+    for (const round of snapshot.rounds) {
       const found = round.sessions.find((session) => session.session_key === sessionKey);
       if (found) return found;
     }
-    for (const test of current.tests ?? []) {
+    for (const test of snapshot.tests ?? []) {
       const found = test.sessions.find((session) => session.session_key === sessionKey);
       if (found) return found;
     }
@@ -330,8 +372,8 @@ export async function getF1SessionByKey(sessionKey: number): Promise<F1Session |
 }
 
 async function snapshotSchedule(year: number): Promise<F1Schedule | null> {
-  const current = await loadSnapshot();
-  if (!current || current.year !== year || !current.rounds?.length) return null;
+  const current = await loadSnapshot(year);
+  if (!current?.rounds?.length) return null;
   const now = Date.now();
   const nextSession =
     current.rounds

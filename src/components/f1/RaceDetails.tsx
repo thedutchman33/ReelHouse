@@ -15,11 +15,31 @@ import type { TrackInfo } from "@/lib/track-info";
 
 type Status = "loading" | "done" | "error";
 
-function StatTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function StatTile({
+  label,
+  value,
+  hint,
+  pending,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  /** The race is ahead and F1 has not published this number yet. */
+  pending?: boolean;
+}) {
   return (
     <div className="rounded-lg border border-white/[0.07] bg-black/25 px-3 py-2.5">
       <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/35">{label}</p>
-      <p className="mt-1 font-f1 text-[19px] font-bold leading-none tabular-nums text-white">{value}</p>
+      {/* Same height either way, so the tile grid never shifts. */}
+      <div className="mt-1 flex min-h-[19px] items-center">
+        {pending ? (
+          <p className="text-[9.5px] font-bold uppercase leading-tight tracking-[0.1em] text-white/35">
+            Not published yet
+          </p>
+        ) : (
+          <p className="font-f1 text-[19px] font-bold leading-none tabular-nums text-white">{value}</p>
+        )}
+      </div>
       {hint && <p className="mt-1 truncate text-[10.5px] text-white/40">{hint}</p>}
     </div>
   );
@@ -40,6 +60,8 @@ export default function RaceDetails({
 }) {
   const m = round.meeting;
   const { dateTime, dayMonth } = useSessionTime();
+  /** This sheet is for a race that has not run yet. */
+  const upcoming = Date.parse(m.date_start) > Date.now();
   const titleId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [info, setInfo] = useState<TrackInfo | null>(null);
   const [status, setStatus] = useState<Status>("loading");
@@ -146,11 +168,13 @@ export default function RaceDetails({
               <StatTile
                 label="Race distance"
                 value={info?.raceDistanceKm ? `${info.raceDistanceKm} km` : "—"}
+                pending={status === "done" && upcoming && !info?.raceDistanceKm}
               />
               <StatTile
                 label="Laps"
                 value={info?.laps ? String(info.laps) : "—"}
                 hint={info?.location ?? undefined}
+                pending={status === "done" && upcoming && !info?.laps}
               />
               <StatTile
                 label="Lap record"

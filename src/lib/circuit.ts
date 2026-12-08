@@ -3,6 +3,7 @@
 // plus corner positions. OpenF1's meeting record conveniently links to it
 // (`circuit_info_url` = api.multiviewer.app/api/v1/circuits/{key}/{year}).
 import "server-only";
+import { MADRID_CIRCUIT } from "@/data/circuit-madrid";
 
 export interface CircuitGeometry {
   /** Normalized track points [x, y] in a 0–100 viewBox space (start → finish). */
@@ -41,6 +42,46 @@ export interface RawCircuitFrame {
   corners: { number: number; x: number; y: number }[];
 }
 
+
+/**
+ * Speed trap for a path without corner data: the end of the longest run with
+ * an almost constant heading. Used by lap-derived circuits, where apex pins
+ * would be unofficial guesses but the straight is unambiguous.
+ */
+function straightSpeedTrap(points: [number, number][]): CircuitGeometry["speedTrap"] {
+  const n = points.length;
+  if (n < 24) return null;
+  const wrap = (angle: number) => ((angle + 540) % 360) - 180;
+  const headingAt = (i: number): number => {
+    const a = points[(i - 4 + n) % n];
+    const b = points[(i + 4) % n];
+    return (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+  };
+  // Below roughly half a degree of drift per sample the car is on a straight.
+  const straight = points.map(
+    (_, i) => Math.abs(wrap(headingAt(i + 1) - headingAt(i - 1))) < 0.5
+  );
+  let bestStart = -1;
+  let bestLength = 0;
+  for (let i = 0; i < n; i++) {
+    if (!straight[i] || straight[(i - 1 + n) % n]) continue;
+    let length = 0;
+    while (length < n && straight[(i + length) % n]) length++;
+    if (length > bestLength) {
+      bestLength = length;
+      bestStart = i;
+    }
+  }
+  if (bestStart < 0 || bestLength < 8) return null;
+  const index = (bestStart + Math.round(bestLength * 0.88)) % n;
+  const prev = points[(index - 2 + n) % n];
+  const next = points[(index + 2) % n];
+  return {
+    x: points[index][0],
+    y: points[index][1],
+    angle: (Math.atan2(next[1] - prev[1], next[0] - prev[0]) * 180) / Math.PI,
+  };
+}
 
 /**
  * Sector bands and the speed trap from the normalized center-line: sectors are
@@ -112,10 +153,31 @@ function lapMarkers(
         angle: (Math.atan2(next[1] - prev[1], next[0] - prev[0]) * 180) / Math.PI,
       };
     }
+  } else {
+    speedTrap = straightSpeedTrap(points);
   }
 
   return { sectorSplits, speedTrap };
 }
+
+interface DerivedCircuit {
+  readonly circuitName: string;
+  readonly location: string;
+  readonly countryName: string;
+  readonly cornerCount: number;
+  readonly points: readonly (readonly [number, number])[];
+  readonly corners: readonly { readonly number: number; readonly x: number; readonly y: number }[];
+}
+
+/**
+ * Circuits MultiViewer does not map yet. The path comes from a real race lap's
+ * OpenF1 location stream (see the data file), so the sheet still draws the
+ * track, its sector bands and a speed trap instead of a flat outline image.
+ * Keyed by MultiViewer's circuit id, the one in `circuit_info_url`.
+ */
+const DERIVED_CIRCUITS: Record<number, DerivedCircuit> = {
+  153: MADRID_CIRCUIT,
+};
 
 /** Cache across requests — geometry is immutable per circuit+year. */
 const cache = new Map<string, { at: number; data: CircuitGeometry | null }>();
@@ -233,6 +295,27 @@ export async function getCircuitGeometry(
   } catch {
     data = null;
   }
+
+  // MultiViewer 404s new circuits until it maps them; a lap-derived path keeps
+  // the sheet interactive in the meantime.
+  if (!data) {
+    const circuitId = Number(/\/circuits\/(\d+)\//.exec(circuitInfoUrl)?.[1]);
+    const derived = DERIVED_CIRCUITS[circuitId];
+    if (derived) {
+      const points = derived.points.map(([x, y]) => [x, y] as [number, number]);
+      const corners = derived.corners.map((corner) => ({ ...corner }));
+      data = {
+        points,
+        corners,
+        circuitName: derived.circuitName,
+        location: derived.location,
+        countryName: derived.countryName,
+        cornerCount: derived.cornerCount,
+        ...lapMarkers(points, corners),
+      };
+    }
+  }
+
   cache.set(cacheKey, { at: Date.now(), data });
   return data;
 }

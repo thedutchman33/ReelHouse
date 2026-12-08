@@ -116,6 +116,11 @@ function DashboardBody() {
   const focusNonceRef = useRef(0);
   /** Whether a good schedule has ever landed (a failed poll isn't an outage). */
   const hasDataRef = useRef(false);
+  /** The calendar the session centre browses: the previous season while the
+   *  active one is still counting down to its opener. */
+  const [centreSchedule, setCentreSchedule] = useState<F1Schedule | null>(null);
+  /** Memoised previous-season lookup, keyed by its year (null = not loaded). */
+  const centreRef = useRef<{ year: number; schedule: F1Schedule } | null>(null);
 
   const openSession = useCallback((key: number) => {
     nonceRef.current += 1;
@@ -137,7 +142,36 @@ function DashboardBody() {
     try {
       const res = await fetch("/api/f1/schedule");
       if (!res.ok) throw new Error("bad status");
-      setSchedule((await res.json()) as F1Schedule);
+      const next = (await res.json()) as F1Schedule;
+
+      // The analytics deck opens on a season that has actually raced. While
+      // the active calendar counts down to its opener, resolve the previous
+      // season before painting so the deck mounts once, on the right calendar
+      // (its year is seeded from this prop).
+      const needsPrevious = !next.rounds.some((r) =>
+        r.sessions.some((s) => Date.parse(s.date_start) <= Date.now())
+      );
+      if (!needsPrevious || next.year <= 2023) {
+        centreRef.current = null;
+        setCentreSchedule(null);
+      } else {
+        const previous = next.year - 1;
+        if (centreRef.current?.year !== previous) {
+          let centre: F1Schedule | null = null;
+          try {
+            const centreRes = await fetch(`/api/f1/schedule?year=${previous}`);
+            const body = centreRes.ok ? ((await centreRes.json()) as F1Schedule) : null;
+            centre = body?.rounds?.length ? body : null;
+          } catch {
+            /* the deck falls back to the active calendar */
+          }
+          // Only successes are memoised, so a failed lookup retries next poll.
+          centreRef.current = centre ? { year: previous, schedule: centre } : null;
+        }
+        setCentreSchedule(centreRef.current?.schedule ?? null);
+      }
+
+      setSchedule(next);
       hasDataRef.current = true;
       setFailed(false);
       setStale(false);
@@ -202,6 +236,10 @@ function DashboardBody() {
       .sort((a, b) => new Date(a.date_start).getTime() - new Date(b.date_start).getTime())
       .find((s) => sessionEndMs(s) >= now) ?? schedule.nextSession;
   const agoLabel = lastUpdated == null ? "not yet updated" : fmtAgo(now - lastUpdated);
+  // The session centre's calendar and default weekend (see the effect above).
+  const centre = centreSchedule ?? schedule;
+  const centreRound =
+    centreSchedule?.rounds[centreSchedule.rounds.length - 1] ?? round;
 
   return (
     <div className="space-y-8">
@@ -274,8 +312,9 @@ function DashboardBody() {
       )}
       {round && (
         <SessionRecords
-          schedule={schedule}
-          round={round}
+          key={centre.year}
+          schedule={centre}
+          round={centreRound}
           now={now}
           onOpenSession={openSession}
           focus={analyticsFocus}
@@ -284,7 +323,8 @@ function DashboardBody() {
       <SessionTabs
         sessionContent={
           <ResultsCentre
-            schedule={schedule}
+            key={centre.year}
+            schedule={centre}
             picks={picks}
             onPicksChange={setPicks}
             presetSession={preset}
