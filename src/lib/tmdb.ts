@@ -1247,6 +1247,16 @@ async function getCertification(
   return us?.rating || undefined;
 }
 
+/**
+ * Languages TMDB reports for films produced in India.
+ *
+ * The home hero skips them: it is the international rotation, while the India
+ * shelves below it (Top Movies in India, Bollywood) already feature that
+ * cinema. Scoped to the hero on purpose — rows, browse and search are
+ * untouched.
+ */
+const INDIAN_LANGUAGES = new Set(["hi", "ta", "te", "kn", "ml", "mr", "bn", "pa", "gu"]);
+
 /** Hero slides without the two per-title artwork calls. */
 export async function getHeroBase(): Promise<MediaSummary[]> {
   if (USE_LIVE) {
@@ -1257,15 +1267,21 @@ export async function getHeroBase(): Promise<MediaSummary[]> {
       60 * 15
     );
 
-    // Five released trending films with full artwork, matching the reference
-    // hero's five-slide rotation.
+    // Five released trending films, matching the reference hero's five-slide
+    // rotation. The rule is deliberately the reference's own: released (release
+    // date on or before today), a poster exists, and TMDB's order is kept —
+    // first five wins. A backdrop is NOT part of it; the hero falls back to the
+    // poster for those slides (Hero.tsx), so a title cannot drop out of the
+    // rotation just because TMDB has no landscape art for it. Indian releases
+    // are skipped (see INDIAN_LANGUAGES), and the next eligible title takes
+    // their place, so the hero still has five slides.
     const picks = liveList(trending, "movie")
       .filter(
         (m) =>
           m.posterUrl &&
-          m.backdropUrl &&
           m.releaseDate &&
-          m.releaseDate <= today
+          m.releaseDate <= today &&
+          !INDIAN_LANGUAGES.has(m.originalLanguage ?? "")
       )
       .slice(0, 5);
     if (picks.length >= 3) return picks;

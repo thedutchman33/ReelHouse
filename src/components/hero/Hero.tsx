@@ -173,10 +173,14 @@ export default function Hero({ items }: { items: MediaSummary[] }) {
                 <LiveBackdrop live={slide.live} priority={i === 0} />
               ) : (
                 <PosterImage
-                  src={slide.item.backdropUrl}
+                  // The slide list only requires a poster, so a pick can lack a
+                  // backdrop; use it in that case rather than a placeholder.
+                  src={slide.item.backdropUrl ?? slide.item.posterUrl}
                   title={slide.item.title}
                   type={slide.item.type}
-                  variant="backdrop"
+                  // Lag the image ladder to the art actually used: a poster ladder
+                  // for a poster, the backdrop ladder for a backdrop.
+                  variant={slide.item.backdropUrl ? "backdrop" : "poster"}
                   priority={i === 0}
                   // Full-bleed: the ladder has to reach 1920, not stop at the
                   // 780 a card-sized `sizes` would imply.
@@ -268,10 +272,10 @@ export default function Hero({ items }: { items: MediaSummary[] }) {
                         <LiveThumb live={slide.live} />
                       ) : (
                         <PosterImage
-                          src={slide.item.backdropUrl}
+                          src={slide.item.backdropUrl ?? slide.item.posterUrl}
                           title={slide.item.title}
                           type={slide.item.type}
-                          variant="backdrop"
+                          variant={slide.item.backdropUrl ? "backdrop" : "poster"}
                           sizes="78px"
                           className="h-full w-full object-cover"
                         />
