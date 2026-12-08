@@ -1,8 +1,9 @@
 // Revibe platform metadata.
 //
-// Download URLs are not stored here: the dialog resolves the newest GitHub
-// release through /api/revibe/releases and picks the .apk / .exe asset. This
-// file only describes each platform, its installer and its install steps.
+// Download URLs are not stored here: the dialog reads the newest GitHub release
+// (in the browser, see ./releases.ts) and picks the asset whose file name
+// matches one of `patterns`, in order. An empty list means the platform has no
+// published build yet, so the dialog stays in its "coming soon" state.
 // `icon` points at the platform marks in /public/icons.
 
 export type PlatformId = "android" | "ios" | "linux" | "macos" | "windows";
@@ -15,6 +16,12 @@ export interface RevibePlatform {
   format: string;
   icon: string;
   install: string[];
+  /**
+   * File-name patterns for this platform's asset, most specific first. The
+   * first pattern that matches any asset in the latest release wins, so a new
+   * release is picked up without touching this file.
+   */
+  patterns: RegExp[];
 }
 
 export const PLATFORMS: RevibePlatform[] = [
@@ -29,6 +36,7 @@ export const PLATFORMS: RevibePlatform[] = [
       "If Android asks, allow installs from your browser or file manager.",
       "Tap the APK and follow the prompts to install.",
     ],
+    patterns: [/\.apk$/i],
   },
   {
     id: "ios",
@@ -41,6 +49,7 @@ export const PLATFORMS: RevibePlatform[] = [
       "Confirm the install when iOS prompts you.",
       "Open ReVibe and sign in to sync your library.",
     ],
+    patterns: [],
   },
   {
     id: "linux",
@@ -53,6 +62,7 @@ export const PLATFORMS: RevibePlatform[] = [
       "Make the AppImage executable, or install the Flatpak.",
       "Launch ReVibe from your app menu.",
     ],
+    patterns: [],
   },
   {
     id: "macos",
@@ -65,6 +75,7 @@ export const PLATFORMS: RevibePlatform[] = [
       "Drag ReVibe into your Applications folder.",
       "Open ReVibe from Applications.",
     ],
+    patterns: [],
   },
   {
     id: "windows",
@@ -77,6 +88,7 @@ export const PLATFORMS: RevibePlatform[] = [
       "Run the .exe and follow the setup prompts.",
       "Launch ReVibe from the Start menu.",
     ],
+    patterns: [/setup\.exe$/i, /\.exe$/i],
   },
 ];
 

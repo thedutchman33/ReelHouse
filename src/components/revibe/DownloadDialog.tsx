@@ -3,14 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { PLATFORMS, platformById, type PlatformId } from "@/components/revibe/platforms";
 import {
-  assetForRelease,
+  findAsset,
+  formatBytes,
+  loadLatestRelease,
   REVIBE_LATEST_RELEASE_URL,
+  REVIBE_RELEASES_URL,
   type RevibeRelease,
 } from "@/components/revibe/releases";
 
 // Platform download dialog. Android and Windows resolve to the newest .apk /
-// .exe asset reported by /api/revibe/releases, so a freshly published release
-// becomes the download target without a rebuild. Other platforms stay in their
+// .exe asset in the latest GitHub release, read directly in the browser (see
+// ./releases.ts), so a freshly published release becomes the download target
+// without a rebuild or a server round trip. Other platforms stay in their
 // "not published" state until builds exist.
 export default function DownloadDialog({
   open,
@@ -36,19 +40,20 @@ export default function DownloadDialog({
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  // Refresh whenever the dialog opens. The route caches GitHub for ten minutes,
-  // so this is cheap and still picks up a new release promptly.
+  // Refresh whenever the dialog opens. ./releases keeps one shared request per
+  // minute and serves the last good release when a refresh fails, so reopening
+  // is cheap and an error never outlives the tab that hit it.
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
 
     setLoading(true);
-    fetch("/api/revibe/releases", { cache: "no-store" })
-      .then((response) => response.json() as Promise<RevibeRelease>)
+    setFailed(false);
+
+    loadLatestRelease()
       .then((data) => {
         if (cancelled) return;
         setRelease(data);
-        setFailed(!data.tag);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -62,18 +67,21 @@ export default function DownloadDialog({
     };
   }, [open]);
 
-  const asset = assetForRelease(release, platform.id);
-  const canPublish = platform.id === "android" || platform.id === "windows";
+  const asset = release ? findAsset(release.assets, platform.patterns) : null;
+  const assetSize = asset ? formatBytes(asset.size) : "";
+  const canPublish = platform.patterns.length > 0;
 
   const status = loading
     ? "Checking the latest release…"
-    : asset
-      ? `${release?.tag ?? "Latest release"} · ${asset.name}`
-      : failed
-        ? "Couldn’t load the latest release from GitHub."
-        : canPublish
-          ? "No matching build in the latest release."
-          : "This build isn’t published yet. Check back soon.";
+    : failed
+      ? "Couldn’t reach GitHub right now. Browse the release files directly or reopen this window to try again."
+      : !release
+        ? "Checking the latest release…"
+        : asset
+          ? `${release.label} · ${asset.name}${assetSize ? ` · ${assetSize}` : ""}`
+          : canPublish
+            ? "We couldn’t find a matching build in the latest release. Check all release files on GitHub instead."
+            : "This build isn’t published yet. Check back soon.";
 
   return (
     <dialog
@@ -150,17 +158,27 @@ export default function DownloadDialog({
             </p>
             <div className="download-dialog__download-actions">
               {asset ? (
-                <a
-                  href={asset.url}
-                  className="btn btn-filled"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    download
-                  </span>
-                  Download for {platform.name}
-                </a>
+                <>
+                  <a
+                    href={asset.url}
+                    className="btn btn-filled"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span className="material-symbols-rounded" aria-hidden="true">
+                      download
+                    </span>
+                    Download for {platform.name}
+                  </a>
+                  <a
+                    href={REVIBE_RELEASES_URL}
+                    className="btn btn-tonal"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    All builds
+                  </a>
+                </>
               ) : canPublish ? (
                 <a
                   href={REVIBE_LATEST_RELEASE_URL}

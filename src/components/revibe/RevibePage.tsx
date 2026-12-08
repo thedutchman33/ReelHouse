@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import DownloadDialog from "@/components/revibe/DownloadDialog";
+import { loadLatestRelease } from "@/components/revibe/releases";
 import PreviewScreen, {
   type PreviewView,
 } from "@/components/revibe/PreviewScreen";
@@ -135,6 +136,15 @@ export default function ReVibePage() {
   const [platformId, setPlatformId] = useState<PlatformId>("android");
   const [view, setView] = useState<PreviewView>("home");
   const [lyricsPaused, setLyricsPaused] = useState(false);
+
+  // Warm the release lookup on arrival so the download dialog opens with the
+  // build already resolved instead of showing its checking state. The request
+  // is deduplicated for a minute, so opening the dialog reuses it.
+  useEffect(() => {
+    void loadLatestRelease().catch(() => {
+      /* The dialog retries on open; a prefetch failure is never surfaced. */
+    });
+  }, []);
 
   const openDownload = (id?: PlatformId) => {
     if (id) setPlatformId(id);

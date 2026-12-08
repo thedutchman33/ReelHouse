@@ -103,9 +103,9 @@ const nextConfig = {
     // confirming a clean console on every page. 'unsafe-eval' is dev-only (React
     // uses eval for its dev error overlay; it is not needed in production). No
     // external scripts or fonts are used; the browser only reaches TMDB/YouTube
-    // images (img-src), Supabase (connect-src), and the catalog/F1 player hosts
-    // listed in frame-src. A stricter nonce-based alternative is documented in
-    // docs/deployment.md.
+    // images (img-src), Supabase and the GitHub release API (connect-src), and
+    // the catalog/F1 player hosts listed in frame-src. A stricter nonce-based
+    // alternative is documented in docs/deployment.md.
     // Every host the app is allowed to frame. Catalog providers are the ones
     // configured in the environment today; the F1 list mirrors
     // src/config/f1-servers.ts (live and known-unavailable entries alike, so
@@ -167,7 +167,9 @@ const nextConfig = {
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https://image.tmdb.org https://img.youtube.com https://i.ytimg.com https://*.ytimg.com https://yt3.googleusercontent.com https://lh3.googleusercontent.com https://*.googleusercontent.com https://media.moctale.in https://images.icc-cricket.com https://www.bcci.tv https://raw.githubusercontent.com https://archive.org https://*.archive.org https://*.anilist.co",
       "font-src 'self'",
-      "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co",
+      // api.github.com: the Revibe download dialog reads the latest release
+      // directly in the browser (src/components/revibe/releases.ts).
+      "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co https://api.github.com",
       "media-src 'self' blob:",
       `frame-src ${frameSources}`,
       "object-src 'none'",

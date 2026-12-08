@@ -17,6 +17,10 @@
 //                            fetch in worker/api/moctale-image.ts.
 //   * auth/callback        — Next-specific redirect handling; reimplemented in
 //                            worker/api/auth.ts.
+//   * api/revibe/releases  — removed outright: the Revibe download dialog now
+//                            reads the latest GitHub release in the browser
+//                            (src/components/revibe/releases.ts), so there is no
+//                            server route (and no shared cache) to serve.
 // ---------------------------------------------------------------------------
 
 export type RouteHandler = (
@@ -52,7 +56,6 @@ import * as feed from "../../src/app/api/feed/route";
 import * as live from "../../src/app/api/live/route";
 import * as moctaleSnapshot from "../../src/app/api/moctale/snapshot/route";
 import * as calendarTracked from "../../src/app/api/calendar/tracked/route";
-import * as revibeReleases from "../../src/app/api/revibe/releases/route";
 import * as search from "../../src/app/api/search/route";
 import * as searchTrending from "../../src/app/api/search/trending/route";
 import * as seasons from "../../src/app/api/seasons/[tvId]/[season]/route";
@@ -96,7 +99,6 @@ const MODULES: Array<[string, unknown]> = [
   ["/api/live", live],
   ["/api/moctale/snapshot", moctaleSnapshot],
   ["/api/calendar/tracked", calendarTracked],
-  ["/api/revibe/releases", revibeReleases],
   ["/api/search", search],
   ["/api/search/trending", searchTrending],
   ["/api/seasons/:tvId/:season", seasons],
