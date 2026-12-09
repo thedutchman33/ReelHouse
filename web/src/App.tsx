@@ -31,6 +31,7 @@ const catalog = {
   Detail: lazy(() => import("./pages/detail").then((m) => ({ default: m.DetailPage }))),
   Watch: lazy(() => import("./pages/watch").then((m) => ({ default: m.WatchPage }))),
   Trailers: lazy(() => import("./pages/trailers").then((m) => ({ default: m.TrailerFeedPage }))),
+  Doomsday: lazy(() => import("./pages/doomsday").then((m) => ({ default: m.DoomsdayPage }))),
 };
 
 const sections = {
@@ -93,6 +94,9 @@ function RouteView() {
       break;
     case "trailers":
       element = <catalog.Trailers />;
+      break;
+    case "doomsday":
+      element = <catalog.Doomsday />;
       break;
     case "calendar":
       element = <sections.Calendar />;

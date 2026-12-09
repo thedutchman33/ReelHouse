@@ -23,9 +23,12 @@
 
 declare const caches: { default: Cache };
 
+// v4: the doomsday row gained VisionQuest. Bumping the namespace means the
+// six-hour row written by the previous deploy is never served after this one,
+// instead of hiding the new card until the entry expires.
 // v3: /api/home gained a `hero` field. A namespace bump means entries written
 // by the previous deploy (which lack it) are never served after this one.
-const CACHE_ORIGIN = "https://reelhouse.cache.v3";
+const CACHE_ORIGIN = "https://reelhouse.cache.v4";
 
 /** Header we stamp on a stored response so we can age it ourselves. */
 const STORED_AT = "x-rh-cached-at";

@@ -18,6 +18,7 @@ const STATIC_TITLES: Partial<Record<RouteMatch["name"], string>> = {
   anime: "Anime | REELHOUSE",
   browse: "Browse | REELHOUSE",
   trailers: "Trailers | REELHOUSE",
+  doomsday: "Prepare for Doomsday | REELHOUSE",
   calendar: "Release Calendar | REELHOUSE",
   cricket: "Cricket | REELHOUSE",
   f1: "Formula 1 | REELHOUSE",

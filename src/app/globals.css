@@ -1560,6 +1560,132 @@ html[data-rh-effects="reduced"] .rh-glass::after {
     @apply scale-110;
   }
 
+  /* ---- Doomsday footer ---------------------------------------------------
+     The shared footer's dark rounded panel would cut the cathedral backdrop
+     into a black block, so on this route it sits directly on the artwork. */
+  body.doomsday-theme .rh-footer {
+    background-color: transparent;
+    /* The footer is red-accent by default; on this page its feedback form
+       ("required" label, submit button, success/focus states) joins the
+       green of the wordmark instead. */
+    --rh-accent: 123 214 74;
+    --rh-accent-strong: 143 230 98;
+    --rh-accent-ink: 9 22 6;
+  }
+  body.doomsday-theme .rh-footer > div {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  /* Hides the YouTube watermark/share glyph that the embed keeps in its
+     bottom strip even with controls=0, without visibly cropping the frame. */
+  .doomsday-player-shade {
+    position: absolute;
+    inset: auto 0 0;
+    height: clamp(20px, 8%, 60px);
+    pointer-events: none;
+    background: linear-gradient(
+      to top,
+      #050706 0%,
+      rgb(5 7 6 / 0.9) 55%,
+      transparent 100%
+    );
+  }
+
+  /* ---- Doomsday backdrop ------------------------------------------------- */
+  .doomsday-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    background-color: #060807;
+  }
+  .doomsday-bg picture,
+  .doomsday-bg img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .doomsday-bg img {
+    object-fit: cover;
+    object-position: center 40%;
+  }
+  .doomsday-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgb(6 8 7 / 0.3) 0%,
+      rgb(6 8 7 / 0.66) 45%,
+      rgb(6 8 7 / 0.95) 100%
+    );
+  }
+
+  /* ---- Doomsday hero -----------------------------------------------------
+     A rounded 16:9 card on every screen, never cropped. The width is capped by
+     the space left after the navbar and the watch-order heading, so the whole
+     frame fits and the heading still sits on the first screen. */
+  .doomsday-hero {
+    position: relative;
+    width: min(
+      calc(100% - 2rem),
+      calc((100svh - var(--rh-nav-h) - 5rem) * 16 / 9)
+    );
+    margin: 0.75rem auto 0;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 1rem;
+    background-color: #000;
+    box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.9);
+  }
+  @media (min-width: 640px) {
+    .doomsday-hero {
+      width: min(
+        calc(100% - 3rem),
+        calc((100svh - var(--rh-nav-h) - 5rem) * 16 / 9)
+      );
+      border-radius: 1.25rem;
+    }
+  }
+  @media (min-width: 1280px) {
+    .doomsday-hero {
+      border-radius: 1.5rem;
+    }
+  }
+
+  /* ---- Doomsday watch order (reference: 7reels numbered rail) -----------
+     Oversized outlined ranks fill the gutter before each poster. Hovering a
+     card lifts it, swaps the faint ring for a hard white edge, and fills the
+     rank solid so the number and card read as one unit. */
+  .doomsday-card .poster-frame {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+  .doomsday-card:hover .poster-frame,
+  .doomsday-card:focus-within .poster-frame {
+    transform: translateY(-4px) scale(1.02);
+    box-shadow: 0 0 0 2px #fff, 0 22px 48px rgb(0 0 0 / 0.55);
+  }
+  .doomsday-card .rank-number {
+    color: transparent;
+    -webkit-text-stroke: 2px rgb(var(--rh-border));
+    transition: color 0.25s ease, -webkit-text-stroke-color 0.25s ease;
+  }
+  /* Smaller screens have less gutter to spare, so the rank outline needs a
+     little more presence to stay readable behind the poster edge. */
+  @media (max-width: 1279px) {
+    .doomsday-card .rank-number {
+      -webkit-text-stroke-color: rgb(255 255 255 / 0.22);
+    }
+  }
+  .doomsday-card:hover .rank-number,
+  .doomsday-card:focus-within .rank-number {
+    color: rgb(255 255 255 / 0.55);
+    -webkit-text-stroke-color: rgb(255 255 255 / 0.8);
+  }
+
   /* ---- Neumorphic surfaces (reference nm-* utilities, exact values) -------
      Dual shadows: a faint top-left light and a deep bottom-right shadow over
      a raised background — the "3D box" behind server chips and panels. */

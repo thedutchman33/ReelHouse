@@ -325,6 +325,7 @@ const DOOMSDAY_WATCH_ORDER: { id: number; type: MediaType }[] = [
   { id: 986056, type: "movie" }, // Thunderbolts*
   { id: 617126, type: "movie" }, // The Fantastic 4: First Steps
   { id: 969681, type: "movie" }, // Spider-Man: Brand New Day
+  { id: 213375, type: "tv" }, // VisionQuest
 ];
 
 /** Map a raw /movie/{id} or /tv/{id} payload to a card summary. */

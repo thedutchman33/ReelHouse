@@ -61,3 +61,5 @@ AGENTS.md
 PROGRESS.md
 .freebuff
 brag-output
+# Doomsday artwork originals — kept locally; the hashed WebP derivatives ship.
+web/src/assets/doomsday/source/

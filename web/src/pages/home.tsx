@@ -6,10 +6,9 @@
 // the player, detail page, browse filters or search page that used to live in
 // the same module).
 //
-// Phones load the first three rows immediately and grow the list as a sentinel
-// near the bottom of the page comes into view. Rotating the layout back to a
-// wide screen restores the full set at once, so a tablet or desktop sees
-// exactly the previous behaviour: all rows requested at mount.
+// Every viewport requests the same full row set at mount. A lazy "load more"
+// sentinel used to gate the shelves on phones and portrait tablets, and when it
+// failed to attach the page ended after the first three rows.
 // ---------------------------------------------------------------------------
 import { useEffect, useMemo, useRef, useState } from "react";
 import Hero from "@/components/hero/Hero";
@@ -22,7 +21,6 @@ import MoreOnReelhouse from "@/components/home/MoreOnReelhouse";
 import SafetyNotice from "@/components/common/SafetyNotice";
 import type { MediaRow as RowType, MediaSummary } from "@/types";
 import { HOME_ROW_KEYS } from "@/lib/home-rows";
-import { effectiveQuality, useSettings } from "@/lib/preferences";
 import { apiGet, useApi } from "../lib/api";
 
 const ROW_EYEBROWS: Record<string, string> = {
@@ -51,15 +49,11 @@ interface HeroArt {
   logoUrl: string | null;
 }
 
-/** Phone breakpoint used for the row budget (tablet keeps the full set). */
+/** Below this width a rail is trimmed to keep the phone DOM small. */
 const PHONE_QUERY = "(max-width: 767px)";
-const PHONE_FIRST_ROWS = 3;
-const PHONE_BATCH_ROWS = 4;
 /** Rail cards mounted per row on a phone; the rest of the catalogue is still
  *  reachable through its section route. */
 const PHONE_ROW_ITEMS = 12;
-/** Performance mode on a phone: stop growing the page after eight rows. */
-const PHONE_PERFORMANCE_ROWS = 8;
 
 function isPhoneNow(): boolean {
   // The SPA renders on the client only, so this is the real first value rather
@@ -73,19 +67,7 @@ export function HomePage() {
   const [art, setArt] = useState<Record<string, HeroArt>>({});
   const [rows, setRows] = useState<RowType[]>([]);
   const [phone, setPhone] = useState(isPhoneNow);
-  const [visibleRows, setVisibleRows] = useState(() =>
-    isPhoneNow() ? PHONE_FIRST_ROWS : HOME_ROW_KEYS.length
-  );
-  const sentinel = useRef<HTMLDivElement | null>(null);
   const loadedKeys = useRef(new Set<string>());
-  const { quality } = useSettings();
-  // Extra rows are a phone-only budget: tablet and desktop always request the
-  // full set at mount, exactly as before.
-  const rowLimit =
-    phone && effectiveQuality(quality) === "performance"
-      ? PHONE_PERFORMANCE_ROWS
-      : HOME_ROW_KEYS.length;
-  const budget = Math.min(visibleRows, rowLimit);
 
   // Hero slides arrive with the frame; logos/certifications are merged in as
   // their single batched request lands, so the hero paints without waiting.
@@ -131,15 +113,12 @@ export function HomePage() {
 
   useEffect(() => {
     const mq = window.matchMedia(PHONE_QUERY);
-    const update = () => {
-      setPhone(mq.matches);
-      setVisibleRows(mq.matches ? PHONE_FIRST_ROWS : HOME_ROW_KEYS.length);
-    };
+    const update = () => setPhone(mq.matches);
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
 
-  // Retry starts the page from the top of the budget again.
+  // Retry drops the rows already on screen and asks for them again.
   useEffect(() => {
     setRows([]);
     loadedKeys.current.clear();
@@ -149,52 +128,36 @@ export function HomePage() {
   // is no longer a serial hop in front of them. Each row is still its own
   // Worker invocation: together they would exceed the Free plan's CPU budget.
   //
-  // Only keys inside the current budget are requested, and a key is fetched
-  // once: growing the budget on a phone adds a batch instead of re-asking for
-  // everything already on screen.
+  // Every key is requested up front on every viewport. The old phone-only
+  // three-row budget waited on an IntersectionObserver sentinel that did not
+  // reliably attach after the rows landed, which is why phones and portrait
+  // tablets stopped at "Top Movies in India".
   useEffect(() => {
     const controller = new AbortController();
-    let alive = true;
-    for (const key of HOME_ROW_KEYS.slice(0, budget)) {
+    for (const key of HOME_ROW_KEYS) {
       if (loadedKeys.current.has(key)) continue;
       loadedKeys.current.add(key);
-      apiGet<RowType>(`/api/home/rows/${key}`, controller.signal)
+      apiGet<RowType>(
+        key === "doomsday" ? "/api/home/rows/doomsday?rev=2" : `/api/home/rows/${key}`,
+        controller.signal
+      )
         .then((row) => {
-          if (!alive || !row.items?.length) return;
+          if (controller.signal.aborted || !row.items?.length) return;
           setRows((current) =>
             current.some((entry) => entry.key === row.key) ? current : [...current, row]
           );
         })
         .catch(() => {
           // An empty/failed row simply stays absent; the rest of the page is fine.
-          loadedKeys.current.delete(key);
+          if (!controller.signal.aborted) loadedKeys.current.delete(key);
         });
     }
-    return () => {
-      alive = false;
-      controller.abort();
-    };
-  }, [attempt, budget]);
-
-  // Phone: grow the row budget as the end of the loaded list approaches.
-  useEffect(() => {
-    if (!phone || budget >= rowLimit) return;
-    const node = sentinel.current;
-    if (!node || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        setVisibleRows((count) => Math.min(rowLimit, count + PHONE_BATCH_ROWS));
-      },
-      { rootMargin: "0px 0px 600px 0px" }
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [phone, budget, rowLimit]);
+    return () => controller.abort();
+  }, [attempt]);
 
   const layout = useMemo(() => {
     const byKey = new Map(rows.map((row) => [row.key, row]));
-    const ordered = HOME_ROW_KEYS.slice(0, budget)
+    const ordered = HOME_ROW_KEYS
       .map((key) => byKey.get(key))
       .filter((row): row is RowType => Boolean(row))
       .map((row) =>
@@ -206,7 +169,7 @@ export function HomePage() {
       editors: ordered.find((row) => row.key === "editors"),
       main: ordered.filter((row) => row.key !== "editors"),
     };
-  }, [rows, phone, budget]);
+  }, [rows, phone]);
 
   if (loading || !data || !hero.length) {
     if (!loading && (error || !data?.hero?.items?.length)) {
@@ -266,7 +229,12 @@ export function HomePage() {
         )}
 
         {layout.main.map((row) => (
-          <MediaRow key={row.key} row={row} eyebrow={ROW_EYEBROWS[row.key]} />
+          <MediaRow
+            key={row.key}
+            row={row}
+            eyebrow={ROW_EYEBROWS[row.key]}
+            viewAllHref={row.key === "doomsday" ? "/doomsday" : undefined}
+          />
         ))}
 
         {layout.editors && (
@@ -286,11 +254,6 @@ export function HomePage() {
           </section>
         )}
 
-        {/* Phone-only growth point for the remaining rows. Hidden from layout
-            (and from assistive tech) once every row is on the page. */}
-        {phone && budget < rowLimit && (
-          <div ref={sentinel} aria-hidden="true" className="h-px w-full" />
-        )}
       </div>
     </>
   );

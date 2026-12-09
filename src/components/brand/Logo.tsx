@@ -7,10 +7,12 @@ import { usePathname } from "next/navigation";
 // transparent PNG — the black source background was keyed out so the mark sits
 // directly on the navbar glass and the footer.
 //
-// The HOUSE half carries the section's colour: blue on cricket, yellow on games,
-// red everywhere else. The variants are pre-rendered from the same artwork, so
-// the wordmark and its anti-aliasing stay identical — only the red pixels move.
+// The HOUSE half carries the section's colour: green on doomsday, blue on
+// cricket, yellow on games, red everywhere else. The variants are pre-rendered
+// from the same artwork, so the wordmark and its anti-aliasing stay identical —
+// only the red pixels move.
 const VARIANTS = [
+  { prefix: "/doomsday", src: "/logo-doomsday.png" },
   { prefix: "/cricket", src: "/logo-cricket.png" },
   { prefix: "/games", src: "/logo-games.png" },
 ] as const;

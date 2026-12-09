@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef } from "react";
 import MediaCard from "./MediaCard";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/player/icons";
@@ -17,11 +18,14 @@ export default function MediaRow({
   row,
   eyebrow,
   linkRoot,
+  viewAllHref,
 }: {
   row: Row;
   eyebrow?: string;
   /** Section-scoped link prefix, e.g. "/anime" — keeps the section context. */
   linkRoot?: string;
+  /** Section page for the whole row, shown as a "View all" link in the heading. */
+  viewAllHref?: string;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -38,9 +42,23 @@ export default function MediaRow({
       <div className="relative w-full">
         <div className="mb-3 px-6 md:px-16">
           {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-          <h2 className={`font-sans font-bold text-text ${eyebrow ? "font-display text-3xl uppercase tracking-wide sm:text-4xl" : "text-lg sm:text-xl"}`}>
-            {row.title}
-          </h2>
+          <div className={viewAllHref ? "flex items-end justify-between gap-4" : undefined}>
+            <h2 className={`font-sans font-bold text-text ${eyebrow ? "font-display text-3xl uppercase tracking-wide sm:text-4xl" : "text-lg sm:text-xl"}`}>
+              {row.title}
+            </h2>
+            {viewAllHref && (
+              <Link
+                href={viewAllHref}
+                className="group/viewall flex shrink-0 items-center gap-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted transition-colors hover:text-text"
+              >
+                View all
+                <ChevronRightIcon
+                  size={14}
+                  className="transition-transform duration-200 group-hover/viewall:translate-x-0.5"
+                />
+              </Link>
+            )}
+          </div>
         </div>
 
         <div ref={scroller} className="row-scroll px-6 md:px-16">
