@@ -469,7 +469,10 @@ function MeterGauge({
       </div>
       </div>
 
-      <div className="z-[5000] flex w-full flex-col gap-1 px-2 sm:px-4">
+      {/* No z-index here: as a flex item it would create a stacking context
+          that outranks the fixed navbar (z-50) and tab bar (z-40), painting the
+          legend — and its labels — straight through the glass. */}
+      <div className="flex w-full flex-col gap-1 px-2 sm:px-4">
         <div className="moctale-meter-row hidden w-full items-center justify-between gap-2 md:flex">
           {buckets.map((bucket) => (
             <div

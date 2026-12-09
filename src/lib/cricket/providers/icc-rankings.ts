@@ -264,10 +264,122 @@ export function parseIccRankings(html: string): RankingSet[] {
   return [...setsByKey.values()];
 }
 
-let cached: { at: number; sets: RankingSet[] } | null = null;
-let failedAt: number | null = null;
-const CACHE_TTL_MS = REVALIDATE_SECONDS * 1000;
-const FAILURE_TTL_MS = 5 * 60 * 1000;
+// ---------------------------------------------------------------------------
+// Cache
+//
+// One ICC read yields both genders' tables but costs a ~1.5 MB download plus a
+// JSON parse, so it must never run per request. The cache is per isolate (a
+// Worker has no shared heap); the API response also carries s-maxage so the
+// edge absorbs repeat traffic between isolates.
+//
+// - 6 hours: the tables change weekly.
+// - Entries are keyed by gender and written only when that gender parsed to at
+//   least one table, so a partial parse never hides a good one.
+// - A failed refresh keeps the previous entries and hands them back as stale
+//   data instead of reporting the rankings as unavailable.
+// - Concurrent callers share one in-flight load.
+// - A failure backs off for a minute so a blocked/failing source is not hit on
+//   every request.
+// ---------------------------------------------------------------------------
+
+export const ICC_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const ICC_FAILURE_BACKOFF_MS = 60 * 1000;
+const RANK_TYPE_MARKER = "rank-type";
+
+export interface IccRankingsCache {
+  /** One gender's tables: cached when fresh, loaded otherwise, stale on error. */
+  get(gender: Gender): Promise<RankingSet[]>;
+  /** Both genders, used to enrich scorecards with player portraits. */
+  all(): Promise<RankingSet[]>;
+  /** Synchronous snapshot, for tests and diagnostics. */
+  peek(gender: Gender): readonly RankingSet[];
+}
+
+export interface IccRankingsCacheOptions {
+  load: () => Promise<RankingSet[]>;
+  ttlMs?: number;
+  backoffMs?: number;
+  now?: () => number;
+}
+
+export function createIccRankingsCache({
+  load,
+  ttlMs = ICC_CACHE_TTL_MS,
+  backoffMs = ICC_FAILURE_BACKOFF_MS,
+  now = Date.now,
+}: IccRankingsCacheOptions): IccRankingsCache {
+  const entries = new Map<Gender, { sets: RankingSet[]; at: number }>();
+  let lastAttemptAt = 0;
+  let failedAt = 0;
+  let inflight: Promise<void> | null = null;
+
+  const isFresh = (at: number) => at > 0 && now() - at < ttlMs;
+  const read = (gender: Gender) => entries.get(gender)?.sets ?? [];
+  const backingOff = () => failedAt > 0 && now() - failedAt < backoffMs;
+  /** A load ran recently, so a missing gender means ICC has no table for it —
+   *  not that we have not looked. Keeps a hole from re-fetching 1.5 MB. */
+  const lookedRecently = () => isFresh(lastAttemptAt);
+
+  async function refresh(): Promise<void> {
+    const startedAt = now();
+    try {
+      const sets = await load();
+      const grouped = new Map<Gender, RankingSet[]>();
+      for (const set of sets) {
+        const list = grouped.get(set.gender);
+        if (list) list.push(set);
+        else grouped.set(set.gender, [set]);
+      }
+      for (const [gender, list] of grouped) {
+        if (list.length > 0) entries.set(gender, { sets: list, at: startedAt });
+      }
+      lastAttemptAt = startedAt;
+      failedAt = 0;
+    } catch {
+      failedAt = now();
+    }
+  }
+
+  function ensureLoad(): Promise<void> {
+    if (!inflight) {
+      inflight = refresh().finally(() => {
+        inflight = null;
+      });
+    }
+    return inflight;
+  }
+
+  return {
+    async get(gender) {
+      const entry = entries.get(gender);
+      if (entry && isFresh(entry.at)) return entry.sets;
+      if (inflight) {
+        await inflight;
+        return read(gender);
+      }
+      if (backingOff() || lookedRecently()) return read(gender);
+      await ensureLoad();
+      return read(gender);
+    },
+
+    async all() {
+      const complete =
+        entries.has("men") &&
+        entries.has("women") &&
+        isFresh(entries.get("men")!.at) &&
+        isFresh(entries.get("women")!.at);
+      if (!complete) {
+        if (inflight) await inflight;
+        else if (!backingOff() && !lookedRecently()) await ensureLoad();
+      }
+      return [...entries.values()].flatMap((entry) => entry.sets);
+    },
+
+    peek(gender) {
+      return entries.get(gender)?.sets ?? [];
+    },
+  };
+}
 
 /** Name → ICC headshot. Used to enrich BCCI scorecards, whose rows carry no
  *  portrait but almost every international appears in a ranking table. Pass a
@@ -286,39 +398,47 @@ export async function fetchIccPlayerPhotos(teamCode?: string): Promise<Map<strin
 }
 
 /**
- * Fetches the official page and returns only tables the parser understood.
- * `null` means the fetch failed; `[]` means it succeeded but no table was found.
- * The parsed list is held in-process because the raw HTML is over 1 MB.
+ * Reads the official page once per cache window and returns only tables the
+ * parser understood. Throws on a network error, a non-OK response, or markup
+ * that no longer carries a ranking table — the cache turns any of those into
+ * stale data when it has some.
+ */
+async function loadIccRankings(): Promise<RankingSet[]> {
+  const response = await fetch(ICC_RANKINGS_URL, {
+    next: { revalidate: REVALIDATE_SECONDS },
+    headers: {
+      Accept: "text/html",
+      // ICC's edge (Akamai) rejects a browser UA sent from a non-browser TLS
+      // client with a flat 403 "Access Denied" — which is what a Worker or
+      // Node fetch looks like. An honest bot UA is served the normal page.
+      "User-Agent": "ReelHouseBot/1.0 (+https://reelhouse.me)",
+    },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new Error(`ICC rankings responded ${response.status}`);
+  const html = await response.text();
+  // Cheap guard before the expensive extraction: an error page or a markup
+  // change never reaches the flight decoder and the JSON scan.
+  if (!html.includes(RANK_TYPE_MARKER)) throw new Error("ICC rankings markup changed");
+  const sets = parseIccRankings(html);
+  if (sets.length === 0) throw new Error("ICC rankings payload did not parse");
+  return sets;
+}
+
+const rankingsCache = createIccRankingsCache({ load: loadIccRankings });
+
+/**
+ * Both genders' tables. `null` means nothing has ever parsed successfully;
+ * otherwise the cached data (possibly stale) is returned and the cache decides
+ * whether a refresh is due.
  */
 export async function fetchIccRankings(): Promise<RankingSet[] | null> {
-  const now = Date.now();
-  if (cached && now - cached.at < CACHE_TTL_MS) return cached.sets;
-  if (failedAt && now - failedAt < FAILURE_TTL_MS) return cached?.sets ?? null;
+  const sets = await rankingsCache.all();
+  return sets.length > 0 ? sets : null;
+}
 
-  try {
-    const response = await fetch(ICC_RANKINGS_URL, {
-      next: { revalidate: REVALIDATE_SECONDS },
-      headers: {
-        Accept: "text/html",
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140 Safari/537.36",
-      },
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!response.ok) {
-      failedAt = now;
-      return cached?.sets ?? null;
-    }
-    const sets = parseIccRankings(await response.text());
-    if (sets.length === 0) {
-      failedAt = now;
-      return cached?.sets ?? null;
-    }
-    cached = { at: now, sets };
-    failedAt = null;
-    return sets;
-  } catch {
-    failedAt = now;
-    return cached?.sets ?? null;
-  }
+/** One gender's tables, served from cache when fresh and refreshed at most once
+ *  per cache window. */
+export async function fetchIccRankingsFor(gender: Gender): Promise<RankingSet[]> {
+  return rankingsCache.get(gender);
 }

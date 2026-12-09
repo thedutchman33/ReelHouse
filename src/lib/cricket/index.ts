@@ -14,7 +14,7 @@ import {
   fetchBcciScorecard,
   normalizeBcciMatch,
 } from "./providers/bcci";
-import { fetchIccRankings } from "./providers/icc-rankings";
+import { fetchIccRankingsFor } from "./providers/icc-rankings";
 import { playerNameKey, sortPlayers } from "./shared";
 
 export * from "./types";
@@ -118,10 +118,10 @@ export async function getCricketDashboard(
   };
 }
 
-/** ICC tables are a separate, slowly-changing read (six-hour cache). */
+/** ICC tables are a separate, slowly-changing read (six-hour cache, keyed by
+ *  gender, stale-served when ICC is unreachable). */
 export async function getCricketRankings(gender: Gender): Promise<RankingSet[]> {
-  const sets = await fetchIccRankings();
-  return (sets ?? []).filter((set) => set.gender === gender);
+  return fetchIccRankingsFor(gender);
 }
 
 /**
