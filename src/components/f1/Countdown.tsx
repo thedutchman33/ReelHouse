@@ -2,13 +2,24 @@
 
 import { useEffect, useState } from "react";
 
-// Ticking clock shared by every countdown on the page — one interval, passed
-// down as a prop, so nothing drifts against anything else.
+// Ticking clock shared by every countdown on the page — one timer, passed down
+// as a prop, so nothing drifts against anything else.
+//
+// Each tick re-arms on the next wall-clock multiple of `intervalMs` instead of
+// every fixed 1000 ms. A setInterval started at mount keeps an arbitrary phase
+// (the seconds digit flipped up to half a second after the clock's) and its few
+// ms of per-tick lateness accumulate until the display skips a number.
 export function useNow(intervalMs = 1000): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(t);
+    let timer: number;
+    const untilNextBoundary = () => intervalMs - (Date.now() % intervalMs);
+    const tick = () => {
+      setNow(Date.now());
+      timer = window.setTimeout(tick, untilNextBoundary());
+    };
+    timer = window.setTimeout(tick, untilNextBoundary());
+    return () => window.clearTimeout(timer);
   }, [intervalMs]);
   return now;
 }

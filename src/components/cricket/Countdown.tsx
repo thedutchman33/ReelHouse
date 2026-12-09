@@ -3,11 +3,21 @@
 import { useEffect, useState } from "react";
 import { countdownTo } from "@/lib/cricket/shared";
 
+// Each tick re-arms on the next wall-clock multiple of `intervalMs`, so the
+// seconds digit flips with the clock's second instead of at whatever phase the
+// page happened to mount, and per-tick lateness cannot accumulate into a
+// skipped number.
 export function useNow(intervalMs = 1000): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(timer);
+    let timer: number;
+    const untilNextBoundary = () => intervalMs - (Date.now() % intervalMs);
+    const tick = () => {
+      setNow(Date.now());
+      timer = window.setTimeout(tick, untilNextBoundary());
+    };
+    timer = window.setTimeout(tick, untilNextBoundary());
+    return () => window.clearTimeout(timer);
   }, [intervalMs]);
   return now;
 }

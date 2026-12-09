@@ -916,6 +916,17 @@ html[data-rh-effects="reduced"] *::after {
   backdrop-filter: none !important;
 }
 
+/* The navigation glass is the app's identity, not a decorative panel: phones
+   and tablets keep the same frosted bar desktop has even when the device is
+   flagged low-end (most phones report deviceMemory 4) or the user turned on
+   reduced effects. Panels and overlays still drop their blur. */
+html[data-rh-effects="reduced"] .rh-glass,
+html[data-rh-effects="reduced"] .rh-glass::before,
+html[data-rh-effects="reduced"] .rh-glass::after {
+  -webkit-backdrop-filter: blur(24px) saturate(1.5) !important;
+  backdrop-filter: blur(24px) saturate(1.5) !important;
+}
+
 /* Content clears the fixed tab bar wherever it is visible: phones, plus
    coarse-pointer portrait tablets. Desktop paddings stay untouched. The
    :has() variant covers the Next layout's shared <main>; the class covers the

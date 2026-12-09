@@ -563,7 +563,7 @@ export default function Navbar({
         className="fixed inset-x-0 top-0 z-50 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[calc(0.75rem_+_env(safe-area-inset-top))] sm:px-8 sm:pt-[calc(0.75rem_+_env(safe-area-inset-top))] lg:px-11"
       >
         <div
-          className={`relative z-10 mx-auto max-w-[1920px] rounded-xl border transition-all duration-300 ${
+          className={`rh-glass relative z-10 mx-auto max-w-[1920px] rounded-xl border transition-all duration-300 ${
             scrolled
               ? "border-white/10 bg-[rgb(12_13_14/0.72)] shadow-[0_8px_32px_rgba(0,0,0,0.4)] backdrop-blur-xl backdrop-saturate-150"
               : "border-white/[0.06] bg-[rgb(12_13_14/0.65)] backdrop-blur-xl backdrop-saturate-150"
@@ -796,7 +796,7 @@ function MobileTabBar({
         aria-label="Primary"
         className="rh-nav-tabs fixed inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-8"
       >
-        <div className="mx-auto w-full max-w-[680px] overflow-hidden rounded-xl border border-white/10 bg-[rgb(12_13_14/0.72)] shadow-[0_-8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl backdrop-saturate-150">
+        <div className="rh-glass mx-auto w-full max-w-[680px] overflow-hidden rounded-xl border border-white/10 bg-[rgb(12_13_14/0.72)] shadow-[0_-8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl backdrop-saturate-150">
           <div className="grid grid-cols-7 items-stretch px-1.5">
           {PHONE_TABS.map((tab) => {
             const active = tab.match
