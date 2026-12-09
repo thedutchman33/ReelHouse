@@ -32,7 +32,7 @@ export default async function TrailersPage({
     (await getTrailerFeed(kind, page));
 
   return (
-    <div className="red-accent relative isolate min-h-screen overflow-hidden">
+    <div className="red-accent relative isolate min-h-[100dvh] overflow-hidden">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"

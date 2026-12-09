@@ -2,9 +2,24 @@
 <html lang="en" class="font-inter font-bebas">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="theme-color" content="#111212" />
     <meta name="color-scheme" content="dark" />
+    <!-- Installed-app behaviour on iOS. The manifest covers Android/Chrome;
+         iOS still reads these for the standalone window and status bar. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Reelhouse" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <!-- Every poster and backdrop is served by TMDB. Preconnecting from the
+         static document starts DNS/TCP/TLS before the app module has even
+         parsed, which is earlier than ResourceHints can ever run in a
+         client-rendered SPA. -->
+    <link rel="preconnect" href="https://image.tmdb.org" />
+    <link rel="dns-prefetch" href="https://image.tmdb.org" />
     <title>REELHOUSE - Movies, TV, Anime, Formula 1, Cricket &amp; Games</title>
     <meta
       name="description"

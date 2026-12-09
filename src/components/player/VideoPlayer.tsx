@@ -382,7 +382,20 @@ export default function VideoPlayer({
       webkitRequestFullscreen?: () => void;
     };
     if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
-      (node.requestFullscreen ?? node.webkitRequestFullscreen)?.call(el);
+      if (node.requestFullscreen) {
+        void node.requestFullscreen().catch(() => undefined);
+      } else if (node.webkitRequestFullscreen) {
+        node.webkitRequestFullscreen();
+      } else {
+        // iPhone Safari has no Element.requestFullscreen. The only route to a
+        // full-screen picture there is the native video controller, which also
+        // swaps in the system chrome.
+        (
+          videoRef.current as
+            | (HTMLVideoElement & { webkitEnterFullscreen?: () => void })
+            | null
+        )?.webkitEnterFullscreen?.();
+      }
     } else {
       (doc.exitFullscreen ?? doc.webkitExitFullscreen)?.call(document);
     }

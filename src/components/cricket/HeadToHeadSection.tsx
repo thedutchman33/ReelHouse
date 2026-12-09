@@ -320,7 +320,7 @@ function PlayerHeadToHead({
       </p>
 
       <div className="rounded-2xl border border-white/[0.07] bg-black/20 p-3.5 md:p-4">
-        <div className="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="grid items-end gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           <div className="min-w-0">
             <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.2em] text-white/40">
               Batsman

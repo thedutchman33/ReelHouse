@@ -148,11 +148,28 @@ export default function BrowseClient({
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState<Paged>(EMPTY_PAGE);
   const [loading, setLoading] = useState(true);
-  // On phones the filter panel collapses behind a button; from lg it is the
-  // sticky left column.
+  // 768-1023px: the filter panel collapses behind a button. From lg it is the
+  // sticky left column. Phones (<768) get a bottom sheet instead, so the grid
+  // is not pushed a full screen down by an inline panel.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const reqId = useRef(0);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  // Phone filter sheet: lock the page behind it and close on Escape.
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSheetOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [sheetOpen]);
 
   // "/" jumps to the catalog search, unless the viewer is already typing
   // somewhere (the page-level input, a filter, another field).
@@ -316,9 +333,16 @@ export default function BrowseClient({
       {!searching && (
         <button
           type="button"
-          onClick={() => setFiltersOpen((open) => !open)}
-          aria-expanded={filtersOpen}
-          className="mt-6 flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-[#141419] px-4 text-sm font-medium text-text transition hover:border-white/25 lg:hidden"
+          onClick={() => {
+            // Phones open the sheet; 768-1023 keeps the inline reveal.
+            if (window.matchMedia("(max-width: 767px)").matches) {
+              setSheetOpen(true);
+            } else {
+              setFiltersOpen((open) => !open);
+            }
+          }}
+          aria-expanded={filtersOpen || sheetOpen}
+          className="mt-6 flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-[#141419] px-4 text-sm font-medium text-text transition hover:border-white/25 lg:hidden"
         >
           Filters
           <span className="grid h-5 min-w-5 place-items-center rounded-full bg-white/10 px-1.5 text-[11px] font-semibold">
@@ -330,6 +354,66 @@ export default function BrowseClient({
         </button>
       )}
 
+      {/* Phone-only filter sheet. Fixed to the viewport and gated with md:hidden,
+          so the 768px inline panel is the only thing a tablet ever sees. */}
+      {sheetOpen && !searching && (
+        <div className="fixed inset-0 z-[90] md:hidden" role="dialog" aria-modal="true" aria-label="Filters">
+          <button
+            type="button"
+            aria-label="Close filters"
+            onClick={() => setSheetOpen(false)}
+            className="absolute inset-0 h-full w-full bg-black/60 backdrop-blur-[2px]"
+          />
+          <div className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col overflow-hidden rounded-t-2xl border-t border-white/10 bg-[#141419] pb-[env(safe-area-inset-bottom)] shadow-[0_-24px_60px_rgba(0,0,0,0.6)]">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+              <div>
+                <p className="text-sm font-semibold text-text">Filters</p>
+                <p className="text-[11px] text-muted">
+                  {countActiveFilters(filters) === 0
+                    ? "Nothing narrowed yet"
+                    : `${countActiveFilters(filters)} active`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSheetOpen(false)}
+                aria-label="Close filters"
+                className="grid h-10 w-10 place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-text"
+              >
+                <CloseIcon size={18} />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+              <FilterBar
+                filters={filters}
+                onChange={change}
+                genres={genres}
+                years={years}
+                providers={providers}
+              />
+            </div>
+            <div className="flex shrink-0 items-center gap-2 border-t border-white/10 px-4 py-3">
+              <button
+                type="button"
+                onClick={() => {
+                  resetFilters();
+                }}
+                className="h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-muted transition hover:text-text"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setSheetOpen(false)}
+                className="h-11 flex-1 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink transition hover:bg-accent-strong"
+              >
+                Show results
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div
         className={`mt-4 grid gap-6 lg:mt-6 ${
           searching ? "" : "lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
@@ -337,7 +421,7 @@ export default function BrowseClient({
       >
         {!searching && (
           <div
-            className={`${filtersOpen ? "" : "hidden"} lg:sticky lg:top-24 lg:block`}
+            className={`${filtersOpen ? "" : "hidden"} max-md:hidden lg:sticky lg:top-24 lg:block`}
           >
             <FilterBar
               filters={filters}

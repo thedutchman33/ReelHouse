@@ -96,7 +96,7 @@ export default function MatchHero({
 
   return (
     <section id="ck-hero" className="f1-card relative overflow-hidden rounded-2xl p-5 md:p-8">
-      <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
+      <div className="ck-hero-grid relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <span
@@ -128,12 +128,14 @@ export default function MatchHero({
 
           {/* Same two-line title lockup as the F1 hero: country/venue name in
               white, the defining line in the page accent. */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-            <h2 className="min-w-0 flex-1 font-f1 text-[clamp(1.75rem,8vw,3.75rem)] font-bold uppercase leading-[0.95] tracking-tight text-white">
-              <span className="block truncate">{opponent.shortName}</span>
+          <div className="ck-hero-headline mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <h2 className="ck-hero-title min-w-0 flex-1 font-f1 text-[clamp(1.75rem,8vw,3.75rem)] font-bold uppercase leading-[0.95] tracking-tight text-white">
+              <span className="block lg:truncate">{opponent.shortName}</span>
               <span className="block text-[#8fb4ec]">vs {india.shortName}</span>
             </h2>
-            <div className="ml-auto w-full shrink-0 sm:w-auto">
+            {/* Below `lg` the Watch Live control sits on its own row: sharing
+                the row truncated "SRI LANKA" to "SRI…" on tablets. */}
+            <div className="ck-hero-action w-full shrink-0 lg:ml-auto lg:w-auto">
               <WatchLiveButton
                 now={now}
                 targetISO={match.date}
@@ -151,17 +153,21 @@ export default function MatchHero({
             <span>{match.venue}</span>
             {showCity && (
               <>
-                <span aria-hidden="true" className="text-white/20">·</span>
+                <span aria-hidden="true" className="ck-meta-sep text-white/20">·</span>
                 <span>{match.city}</span>
               </>
             )}
-            <span aria-hidden="true" className="text-white/20">·</span>
+            <span aria-hidden="true" className="ck-meta-sep text-white/20">·</span>
             <time dateTime={match.date}>{formatDateRange(match.date, match.endDate)}</time>
-            <span aria-hidden="true" className="text-white/20">·</span>
+            <span aria-hidden="true" className="ck-meta-sep text-white/20">·</span>
             <span>{formatTime(match.date)}</span>
           </p>
 
-          <div className="mt-6 min-h-[112px] w-full max-w-md">
+          {/* When the match has not started, WatchLiveButton above already
+              carries the countdown; repeating it below doubled the same
+              numbers and pushed the venue plate down on phones. Scores still
+              render at every width. */}
+          <div className={`ck-hero-score mt-6 w-full max-w-md ${hasScore ? "ck-has-score min-h-[112px]" : "hidden lg:block"}`}>
             {hasScore ? (
               <>
                 <p className="mb-2 text-[12px] font-bold uppercase tracking-[0.22em] text-white/50">
@@ -180,7 +186,7 @@ export default function MatchHero({
           </div>
         </div>
 
-        <div className="hero-plate-col flex w-[230px] shrink-0 flex-col items-center sm:w-[280px] lg:w-[330px] xl:w-[380px]">
+        <div className="ck-hero-plate hero-plate-col mx-auto flex w-[230px] shrink-0 flex-col items-center sm:w-[280px] lg:mx-0 lg:w-[330px] xl:w-[380px]">
           <StadiumPlot
             venueName={match.venue}
             city={match.city}
@@ -189,7 +195,7 @@ export default function MatchHero({
           />
           <p className="mt-1 text-center">
             <span className="block text-[12px] font-semibold uppercase tracking-[0.2em] text-white/40">Venue</span>
-            <span className="mt-0.5 block max-w-[320px] truncate font-display text-lg uppercase tracking-wide text-white">
+            <span className="ck-hero-venue mt-0.5 block max-w-[320px] truncate font-display text-lg uppercase tracking-wide text-white">
               {match.venue}
             </span>
           </p>

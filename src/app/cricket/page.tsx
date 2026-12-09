@@ -24,7 +24,7 @@ export const revalidate = 60;
 export default function CricketPage() {
   return (
     <div
-      className={`cricket-page f1-root relative isolate -mt-[var(--rh-nav-h)] min-h-screen overflow-hidden pt-[var(--rh-nav-h)] ${cricketText.variable}`}
+      className={`cricket-page f1-root relative isolate -mt-[var(--rh-nav-h)] min-h-[100dvh] overflow-hidden pt-[var(--rh-nav-h)] ${cricketText.variable}`}
     >
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -37,7 +37,7 @@ export default function CricketPage() {
         <div className="absolute inset-0 bg-[radial-gradient(1200px_700px_at_70%_-10%,rgba(29,80,158,0.1),transparent_65%)]" />
       </div>
 
-      <div className="container-rh pb-12 pt-14">
+      <div className="container-rh pb-12 pt-20 lg:pt-14">
         <header className="relative mb-8">
           <p className="eyebrow flex items-center gap-2">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#3f78d8] shadow-[0_0_6px_rgb(63_120_216/0.8)]" />

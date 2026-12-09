@@ -774,7 +774,7 @@ export default function PlaybackContainer({
   }
 
   return (
-    <div className="relative min-h-screen bg-bg text-text -mt-[var(--rh-nav-h)]">
+    <div className="relative min-h-[100dvh] bg-bg text-text -mt-[var(--rh-nav-h)]">
       {/* Fixed, blurred backdrop wash (reference: fixed scaled backdrop img) */}
       <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <PosterImage

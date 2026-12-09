@@ -120,7 +120,7 @@ function RatingBars({
 function TeamTable({ rows }: { rows: TeamRankingRow[] }) {
   const max = Math.max(1, ...rows.map((row) => row.rating ?? 0));
   return (
-    <div className="overflow-x-auto">
+    <div className="ck-scroll overflow-x-auto">
       <table className="w-full min-w-[620px] border-collapse text-left">
         <caption className="sr-only">ICC team rankings</caption>
         <thead>
@@ -191,7 +191,7 @@ function PlayerTable({
 }) {
   const max = Math.max(1, ...rows.map((row) => row.rating));
   return (
-    <div className="overflow-x-auto">
+    <div className="ck-scroll overflow-x-auto">
       <table className="w-full min-w-[720px] border-collapse text-left">
         <caption className="sr-only">ICC player rankings</caption>
         <thead>

@@ -139,8 +139,12 @@ const TONE_TEXT: Record<NonNullable<NavLink["tone"]>, string> = {
 // 32px below 360px, 36px on small phones, and settle at 40px from `sm` up.
 // The logo stays at its compact height until 380px, where the icon group and
 // the wordmark both still fit inside the 320px-safe phone geometry.
+// On phones the same control is 44px (its own class in globals.css, so the
+// Tailwind size utilities below still decide tablet and desktop exactly as
+// before). Only the three secondary destinations are hidden at that size and
+// move into the bottom bar's More sheet.
 const NAV_ICON_CONTROL =
-  "grid h-8 w-8 shrink-0 place-items-center rounded-lg transition min-[360px]:h-9 min-[360px]:w-9 sm:h-10 sm:w-10";
+  "rh-nav-icon grid h-8 w-8 shrink-0 place-items-center rounded-lg transition min-[360px]:h-9 min-[360px]:w-9 sm:h-10 sm:w-10";
 
 function CalendarIcon({ size = 21 }: { size?: number }) {
   return (
@@ -571,7 +575,7 @@ export default function Navbar({
             <DesktopNavLinks
               pathname={pathname}
               live={live}
-              className="ml-3 hidden items-center gap-2 xl:flex xl:gap-2.5"
+              className="rh-nav-desktop ml-3 hidden items-center gap-2 xl:flex xl:gap-2.5"
             />
 
             <div className="ml-auto flex shrink-0 items-center gap-0 min-[360px]:gap-0.5 sm:gap-1.5">
@@ -592,7 +596,7 @@ export default function Navbar({
                     ? "page"
                     : undefined
                 }
-                className={`${NAV_ICON_CONTROL} ${
+                className={`rh-nav-optional ${NAV_ICON_CONTROL} ${
                   pathname === "/trailers" || pathname.startsWith("/trailers/")
                     ? "bg-white/10 text-white"
                     : "text-white/80 hover:bg-white/5 hover:text-white"
@@ -609,7 +613,7 @@ export default function Navbar({
                     ? "page"
                     : undefined
                 }
-                className={`${NAV_ICON_CONTROL} ${
+                className={`rh-nav-optional ${NAV_ICON_CONTROL} ${
                   pathname === "/whats-new"
                     ? "bg-white/10 text-white"
                     : "text-white/80 hover:bg-white/5 hover:text-white"
@@ -622,7 +626,7 @@ export default function Navbar({
                 aria-label="Calendar"
                 title="Calendar"
                 aria-current={pathname.startsWith("/calendar") ? "page" : undefined}
-                className={`${NAV_ICON_CONTROL} ${
+                className={`rh-nav-optional ${NAV_ICON_CONTROL} ${
                   pathname.startsWith("/calendar")
                     ? "bg-white/10 text-white"
                     : "text-white/80 hover:bg-white/5 hover:text-white"
@@ -639,7 +643,7 @@ export default function Navbar({
           <NavLinks
             pathname={pathname}
             live={live}
-            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-3 pb-2.5 xl:hidden"
+            className="rh-nav-links no-scrollbar flex items-center gap-1.5 overflow-x-auto px-3 pb-2.5 xl:hidden"
           />
         </div>
 
@@ -657,6 +661,273 @@ export default function Navbar({
       </header>
 
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <MobileTabBar pathname={pathname} onSearch={() => setSearchOpen(true)} live={live} />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Phone navigation: a fixed bottom tab bar under the thumb.
+//
+// It replaces the 9-destination scrolling row on phones and on coarse-pointer
+// portrait tablets. The top bar keeps the logo plus search, the bell and the
+// account; the six primary destinations live here, while ReVibe / Trailers /
+// What's New / Calendar / Games move into More. Landscape tablets, fine-pointer
+// tablets and desktop keep the previous navbar: the bar is only shown for
+// phones and portrait touch tablets (see .rh-nav-tabs in globals.css).
+// ---------------------------------------------------------------------------
+
+type TabIcon = "home" | "movies" | "series" | "anime" | "f1" | "cricket";
+
+const PHONE_TABS: {
+  href: string;
+  label: string;
+  /** Narrow-phone label, when the full one would clip below 380px. */
+  shortLabel?: string;
+  icon: TabIcon;
+  /** Detail routes belong to their section, so /movie/603 lights up Movies. */
+  match?: (pathname: string) => boolean;
+}[] = [
+  { href: "/", label: "Home", icon: "home", match: (p) => p === "/" },
+  {
+    href: "/movies",
+    label: "Movies",
+    icon: "movies",
+    match: (p) => p === "/movies" || p.startsWith("/movie/"),
+  },
+  {
+    href: "/tv-shows",
+    label: "TV Shows",
+    shortLabel: "Shows",
+    icon: "series",
+    match: (p) => p === "/tv-shows" || p.startsWith("/tv/"),
+  },
+  {
+    href: "/anime",
+    label: "Anime",
+    icon: "anime",
+    match: (p) => p === "/anime" || p.startsWith("/anime/"),
+  },
+  { href: "/f1", label: "F1", icon: "f1", match: (p) => p.startsWith("/f1") },
+  {
+    href: "/cricket",
+    label: "Cricket",
+    icon: "cricket",
+    match: (p) => p.startsWith("/cricket"),
+  },
+];
+
+const PHONE_MORE: { href: string; label: string; hint: string }[] = [
+  { href: "/my-list", label: "My List", hint: "Saved titles & collections" },
+  { href: "/games", label: "Games", hint: "Play in your browser" },
+  { href: "/revibe", label: "ReVibe", hint: "Music player" },
+  { href: "/trailers", label: "Trailers", hint: "Latest trailers" },
+  { href: "/whats-new", label: "What's New", hint: "The platform feed" },
+  { href: "/calendar", label: "Calendar", hint: "Release dates" },
+];
+
+function TabGlyph({ icon }: { icon: TabIcon }) {
+  switch (icon) {
+    case "home":
+      return <HomeIcon size={24} strokeWidth={2.5} />;
+    case "movies":
+      return <FilmIcon size={24} strokeWidth={2.5} />;
+    case "series":
+      return <TvIcon size={24} strokeWidth={2.5} />;
+    case "anime":
+      return <ToriiIcon size={24} strokeWidth={2.5} />;
+    case "f1":
+      return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src="/f1/brand/f1-logo.svg" alt="" draggable={false} className="h-auto w-[28px]" />
+      );
+    case "cricket":
+      return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src="/cricket/brand/bcci-logo.svg"
+          alt=""
+          draggable={false}
+          className="h-[23px] w-[23px]"
+        />
+      );
+  }
+}
+
+function MoreGlyph() {
+  return (
+    <svg width={24} height={24} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </svg>
+  );
+}
+
+function MobileTabBar({
+  pathname,
+  onSearch,
+  live,
+}: {
+  pathname: string;
+  onSearch: () => void;
+  live: LiveFlags;
+}) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreActive = PHONE_MORE.some((link) => pathname.startsWith(link.href));
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMoreOpen(false);
+    };
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [moreOpen]);
+
+  return (
+    <>
+      <nav
+        aria-label="Primary"
+        className="rh-nav-tabs fixed inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-8"
+      >
+        <div className="mx-auto w-full max-w-[680px] overflow-hidden rounded-xl border border-white/10 bg-[rgb(12_13_14/0.72)] shadow-[0_-8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl backdrop-saturate-150">
+          <div className="grid grid-cols-7 items-stretch px-1.5">
+          {PHONE_TABS.map((tab) => {
+            const active = tab.match
+              ? tab.match(pathname)
+              : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+            const isLive =
+              (tab.href === "/f1" && live.f1) || (tab.href === "/cricket" && live.cricket);
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                aria-label={isLive ? `${tab.label} — live now` : tab.label}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg px-0.5 pt-0.5 transition-colors ${
+                  active ? "text-white" : "text-white/70 hover:text-white"
+                }`}
+              >
+                <span
+                  className={`relative grid h-8 w-10 place-items-center rounded-full transition-colors ${
+                    active
+                      ? "bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                      : "text-white/80"
+                  }`}
+                >
+                  <TabGlyph icon={tab.icon} />
+                  {isLive && (
+                    <span
+                      aria-hidden="true"
+                      className="live-blink absolute right-0.5 top-0 h-1.5 w-1.5 rounded-full bg-[#ff3b30] shadow-[0_0_6px_#ff3b30]"
+                    />
+                  )}
+                </span>
+                <span className="w-full truncate text-center text-[9.5px] font-bold leading-none tracking-[-0.01em] min-[380px]:text-[10px]">
+                  {tab.shortLabel ? (
+                    <>
+                      <span className="min-[380px]:hidden">{tab.shortLabel}</span>
+                      <span className="hidden min-[380px]:inline">{tab.label}</span>
+                    </>
+                  ) : (
+                    tab.label
+                  )}
+                </span>
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 h-[3px] w-8 rounded-full bg-[#e11d2a] shadow-[0_0_12px_rgba(225,29,42,0.8)]"
+                  />
+                )}
+              </Link>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            aria-label="More destinations"
+            className={`relative flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg px-0.5 pt-0.5 transition-colors ${
+              moreActive || moreOpen ? "text-white" : "text-white/70 hover:text-white"
+            }`}
+          >
+            <span
+              className={`grid h-8 w-10 place-items-center rounded-full transition-colors ${
+                moreActive || moreOpen
+                  ? "bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                  : "text-white/80"
+              }`}
+            >
+              <MoreGlyph />
+            </span>
+            <span className="w-full truncate text-center text-[9.5px] font-bold leading-none tracking-[-0.01em] min-[380px]:text-[10px]">
+              More
+            </span>
+            {(moreActive || moreOpen) && (
+              <span
+                aria-hidden="true"
+                className="absolute top-0 h-[3px] w-8 rounded-full bg-[#e11d2a] shadow-[0_0_12px_rgba(225,29,42,0.8)]"
+              />
+            )}
+          </button>
+          </div>
+        </div>
+      </nav>
+
+      {moreOpen && (
+        <div className="fixed inset-0 z-[55]" role="dialog" aria-modal="true" aria-label="More destinations">
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setMoreOpen(false)}
+            className="absolute inset-0 bg-black/65 backdrop-blur-sm"
+          />
+          <div
+            className="rh-modal absolute inset-x-0 bottom-0 mx-auto max-w-2xl rounded-t-2xl border-t border-white/10 bg-[#101112] px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-2 shadow-[0_-24px_60px_rgba(0,0,0,0.6)]"
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20" />
+            <div className="grid grid-cols-2 gap-2">
+              {PHONE_MORE.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setMoreOpen(false)}
+                  className="flex min-h-[56px] flex-col justify-center rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2 transition active:bg-white/[0.08]"
+                >
+                  <span className="text-sm font-semibold text-text">{link.label}</span>
+                  <span className="mt-0.5 text-[11px] text-muted">{link.hint}</span>
+                </Link>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onSearch();
+                }}
+                className="flex min-h-[56px] flex-col justify-center rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2 text-left transition active:bg-white/[0.08]"
+              >
+                <span className="text-sm font-semibold text-text">Search</span>
+                <span className="mt-0.5 text-[11px] text-muted">Movies & TV shows</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMoreOpen(false)}
+              className="mt-3 h-11 w-full rounded-xl border border-white/10 bg-white/[0.05] text-sm font-semibold text-text"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

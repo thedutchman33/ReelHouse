@@ -109,7 +109,7 @@ export default function AuthStatus() {
         aria-expanded={open}
         aria-label="Account menu"
         title={user?.email ?? "Account"}
-        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/5 hover:text-white min-[360px]:h-9 min-[360px]:w-9 sm:h-10 sm:w-10 ${
+        className={`rh-nav-icon inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/5 hover:text-white min-[360px]:h-9 min-[360px]:w-9 sm:h-10 sm:w-10 ${
           open ? "bg-white/10" : ""
         }`}
       >

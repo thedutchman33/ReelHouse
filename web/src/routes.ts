@@ -31,6 +31,7 @@ export type RouteMatch =
   | { name: "settings" }
   | { name: "ott"; params: { id?: string } }
   | { name: "static"; params: { slug: string } }
+  | { name: "install" }
   | { name: "auth"; params: { mode: string } };
 
 interface Route {
@@ -86,6 +87,8 @@ const ROUTES: Route[] = [
         ? { name: "detail", params: { type: params.type, id: params.id } }
         : { name: "static", params: { slug: `${params.type}/${params.id}` } },
   },
+  // Install surface. Declared before /:slug so it is not treated as content.
+  { pattern: "/install", match: () => ({ name: "install" }) },
   { pattern: "/login", match: () => ({ name: "auth", params: { mode: "login" } }) },
   { pattern: "/signup", match: () => ({ name: "auth", params: { mode: "signup" } }) },
   { pattern: "/forgot-password", match: () => ({ name: "static", params: { slug: "forgot-password" } }) },

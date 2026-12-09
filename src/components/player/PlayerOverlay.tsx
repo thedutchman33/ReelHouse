@@ -84,7 +84,7 @@ export default function PlayerOverlay({
       }`}
     >
       {/* Top: gradient + back button */}
-      <div className="relative bg-gradient-to-b from-black/70 via-black/10 to-transparent px-3 pb-10 pt-3 sm:px-5">
+      <div className="relative bg-gradient-to-b from-black/70 via-black/10 to-transparent px-3 pb-10 pt-3 max-sm:pb-4 max-sm:pt-2 sm:px-5">
         {!hideBack && (
           <Link
             href={backHref}
@@ -157,10 +157,13 @@ export default function PlayerOverlay({
           So on a short viewport the band drops its padding and the descriptive
           copy — the title and synopsis are on the detail page anyway — and keeps
           every control. Nothing changes at any other size. */}
-      <div className="bg-gradient-to-t from-black/90 via-black/50 to-transparent px-3 pb-3 pt-16 [@media(max-height:520px)]:pt-4 sm:px-5 sm:pb-4">
+      <div className="bg-gradient-to-t from-black/90 via-black/50 to-transparent px-3 pb-3 pt-16 max-sm:from-black/95 max-sm:pt-5 [@media(max-height:520px)]:pt-4 sm:px-5 sm:pb-4">
         <div className="mx-auto w-full max-w-[1400px]">
           {/* Title / episode info */}
-          <div className="mb-2 max-w-2xl [@media(max-height:520px)]:hidden">
+          {/* A portrait phone's player box is only ~200px tall, so the title
+              block would cover the picture and squeeze the controls. The same
+              information sits directly below the player on the page. */}
+          <div className="mb-2 max-w-2xl max-sm:hidden [@media(max-height:520px)]:hidden">
             {badge && (
               <span className="mb-1 inline-block rounded bg-white/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white/90 backdrop-blur">
                 {badge}

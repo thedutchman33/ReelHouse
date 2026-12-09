@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Logo from "@/components/brand/Logo";
-import FeedbackForm from "@/components/feedback/FeedbackForm";
+import LazyFeedback from "@/components/feedback/LazyFeedback";
 import GmailLink from "@/components/common/GmailLink";
 import { CONTACT_EMAIL } from "@/lib/contact";
 
@@ -38,7 +38,7 @@ export default function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="red-accent relative z-10 bg-bg px-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-6 sm:px-6">
+    <footer className="rh-footer red-accent relative z-10 bg-bg px-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-6 sm:px-6">
       <div className="rounded-[26px] border border-white/[0.07] bg-[#0b0c0d] px-6 py-9 text-center shadow-[0_18px_50px_rgba(0,0,0,0.18)] sm:py-10">
         <div className="flex flex-col items-center">
           <Logo className="[&_img]:h-8 sm:[&_img]:h-9" />
@@ -87,7 +87,7 @@ export default function Footer() {
                 Found a bug or have an idea? Send it straight to the Reelhouse team.
               </p>
             </div>
-            <FeedbackForm className="mt-5" />
+            <LazyFeedback />
           </section>
 
           <p className="mt-8 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] text-zinc-500">

@@ -10,6 +10,7 @@ import ReviewButton from "@/components/reviews/ReviewButton";
 import { StarIcon } from "@/components/player/icons";
 import { moctaleContentUrl } from "@/lib/moctale";
 import type { ReleaseNotice as ReleaseNoticeModel } from "@/lib/release-notice";
+import { isTrackableType } from "@/lib/tracking";
 import { formatRating, formatRuntime, yearOf } from "@/lib/utils";
 import type { Media, MediaSummary } from "@/types";
 
@@ -90,6 +91,8 @@ export default function DetailHero({
   // Anime is one continuous episode run — "1 Season" would read wrong, the
   // episode total is the honest meta.
   const animeEpisodes = media.seasons?.[0]?.episodeCount;
+  // Series/anime carry the Follow bell in the phone/tablet CTA row; films do not.
+  const trackable = isTrackableType(media.type);
   const metaLeft = [
     runtime,
     media.type === "anime"
@@ -109,7 +112,7 @@ export default function DetailHero({
     // hero). The backdrop and the copy padding grow by the bar's height, so
     // nothing inside the page actually moves.
     <section className="relative -mt-[var(--rh-nav-h)]">
-      <div className="absolute inset-x-0 top-0 h-[calc(68svh_+_var(--rh-nav-h))] min-h-[calc(460px_+_var(--rh-nav-h))] overflow-hidden">
+      <div className="rh-detail-hero-art absolute inset-x-0 top-0 h-[calc(68svh_+_var(--rh-nav-h))] min-h-[calc(460px_+_var(--rh-nav-h))] overflow-hidden">
         <PosterImage
           src={heroSrc}
           title={media.title}
@@ -148,15 +151,18 @@ export default function DetailHero({
         )}
       </div>
 
+      {/* Desktop floats the card in the hero's top-right corner. On phones and
+          tablets that corner is the poster, so the card would sit on top of it;
+          those widths render it in the content flow instead (below the CTAs). */}
       {releaseNotice && (
-        <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--rh-nav-h)+1rem)] z-20">
+        <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--rh-nav-h)+1rem)] z-20 hidden lg:block">
           <div className="container-rh flex justify-end">
             <ReleaseNotice notice={releaseNotice} />
           </div>
         </div>
       )}
 
-      <div className="container-rh relative pb-8 pt-[calc(30svh_+_var(--rh-nav-h))] sm:pt-[calc(30svh_+_var(--rh-nav-h))]">
+      <div className="container-rh relative pb-8 pt-[calc(14svh_+_var(--rh-nav-h))] sm:pt-[calc(30svh_+_var(--rh-nav-h))]">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end">
           {/* Fixed 2:3 frame: a poster whose real ratio differs is trimmed evenly
               on both edges instead of losing its top. */}
@@ -216,11 +222,45 @@ export default function DetailHero({
             )}
             {/* Clamped: AniList descriptions (and some TMDB ones) run long
                 enough to push the actions below the fold. */}
-            <p className="mt-3 line-clamp-4 max-w-2xl text-sm leading-relaxed text-text/85 sm:text-base">
+            <p className="mt-3 line-clamp-2 max-w-2xl text-sm leading-relaxed text-text/85 sm:text-base">
               {media.overview}
             </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            {/* Phone/tablet: one CTA row — Play, the square add-to-list tile,
+                Follow for series, Review — as on Moctale's mobile title page.
+                Play and Review share the leftover width (Play a little wider),
+                the tiles stay square. Desktop keeps its own icon row below. */}
+            <div
+              className={`rh-hero-cta mt-6 grid items-stretch gap-1.5 min-[360px]:gap-2 sm:gap-2.5 lg:hidden ${
+                trackable
+                  ? "grid-cols-[1.1fr_auto_auto_1fr]"
+                  : "grid-cols-[1.1fr_auto_1fr]"
+              }`}
+            >
+              <PlayButton media={summary} compact />
+              {/* The hero tiles grow to 54px at `lg`; this row is always 48px. */}
+              <div className="[&>button]:!h-12 [&>button]:!w-10 min-[360px]:[&>button]:!w-11 sm:[&>button]:!w-12">
+                <WatchlistButton item={summary} variant="hero" />
+              </div>
+              {trackable ? (
+                <div className="[&>button]:!h-12 [&>button]:!w-10 min-[360px]:[&>button]:!w-11 sm:[&>button]:!w-12">
+                  <TrackButton item={summary} variant="hero" />
+                </div>
+              ) : null}
+              <ReviewButton
+                href={moctaleContentUrl(media)}
+                title={media.title}
+                className="!h-12 min-w-0 !px-2 min-[360px]:!px-2.5 sm:!px-4 max-[379px]:[&>svg:last-child]:hidden max-[359px]:[&>span]:hidden"
+              />
+            </div>
+
+            {releaseNotice ? (
+              <div className="mt-4 lg:hidden">
+                <ReleaseNotice className="!w-full" notice={releaseNotice} />
+              </div>
+            ) : null}
+
+            <div className="rh-hero-cta-desktop mt-6 hidden flex-wrap items-center gap-3 lg:flex">
               <PlayButton media={summary} />
               <TrackButton item={summary} variant="hero" />
               <WatchlistButton item={summary} variant="hero" />

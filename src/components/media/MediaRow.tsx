@@ -34,7 +34,7 @@ export default function MediaRow({
   if (!row.items.length) return null;
 
   return (
-    <section className="group/row relative mb-8">
+    <section className="rh-row group/row relative mb-8">
       <div className="relative w-full">
         <div className="mb-3 px-6 md:px-16">
           {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}

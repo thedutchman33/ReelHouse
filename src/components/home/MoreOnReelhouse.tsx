@@ -29,13 +29,15 @@ export default function MoreOnReelhouse() {
           More on Reelhouse
         </h2>
 
-        <div className="mt-4 flex flex-wrap gap-3">
+        {/* Phones scroll this row horizontally instead of stacking the three
+            tiles. From 768px up the original wrapping row is untouched. */}
+        <div className="no-scrollbar -mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
           {SECTIONS.map((section) => (
             <Link
               key={section.href}
               href={section.href}
               aria-label={`Open ${section.label} on Reelhouse`}
-              className="group flex h-[80px] w-[164px] items-center justify-center overflow-hidden rounded-[14px] border border-white/[0.06] bg-surface transition-transform duration-200 hover:-translate-y-0.5"
+              className="group flex h-[80px] w-[150px] shrink-0 snap-start items-center justify-center overflow-hidden rounded-[14px] border border-white/[0.06] bg-surface transition-transform duration-200 hover:-translate-y-0.5 md:w-[164px]"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -50,7 +52,7 @@ export default function MoreOnReelhouse() {
           <Link
             href="/games"
             aria-label="Open Games on Reelhouse"
-            className="group flex h-[80px] w-[164px] items-center justify-center overflow-hidden rounded-[14px] border border-white/[0.06] bg-surface transition-transform duration-200 hover:-translate-y-0.5"
+            className="group flex h-[80px] w-[150px] shrink-0 snap-start items-center justify-center overflow-hidden rounded-[14px] border border-white/[0.06] bg-surface transition-transform duration-200 hover:-translate-y-0.5 md:w-[164px]"
           >
             <GamesLogo />
           </Link>

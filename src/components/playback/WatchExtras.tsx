@@ -114,12 +114,17 @@ export function RecommendationsSection({
           might also like…
         </h2>
       </div>
-      <div className="px-6 md:px-16">
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(155px,1fr))] gap-4">
-          {items.map((item) => (
-            <MediaCard key={item.id} item={item} />
-          ))}
-        </div>
+      {/* Phone/tablet: a swipeable portrait rail like the reference's watch
+          page. Desktop keeps the existing auto-fill grid. */}
+      <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-pl-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 md:-mx-8 md:scroll-pl-8 md:px-8 lg:mx-0 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(155px,1fr))] lg:gap-4 lg:overflow-visible lg:px-16 lg:pb-0">
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className="w-[142px] shrink-0 snap-start snap-always sm:w-[158px] lg:w-auto"
+          >
+            <MediaCard item={item} alwaysCaption />
+          </div>
+        ))}
       </div>
     </section>
   );

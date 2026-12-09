@@ -452,7 +452,7 @@ export default function CompareSection({ gender }: { gender: Gender }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <Picker
           label="Player 1"
           teams={teams}
@@ -480,9 +480,9 @@ export default function CompareSection({ gender }: { gender: Gender }) {
         />
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <IdentityCard player={playerA} team={teamRowA} colour={CHART_BLUE} />
-        <div className="hidden place-items-center sm:grid">
+        <div className="hidden place-items-center lg:grid">
           <span className="font-f1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/25">
             versus
           </span>

@@ -278,7 +278,7 @@ function CalendarCard({
                     }
                   }}
                   title={`${match.title} · ${opponent.name} vs India · ${match.venue}`}
-                  className={`relative w-[132px] shrink-0 cursor-pointer snap-start rounded-xl border p-3.5 transition duration-200 hover:-translate-y-0.5 hover:border-[#8fb4ec]/50 hover:shadow-[0_10px_28px_-16px_rgb(0_0_0/0.9)] focus-visible:border-[#8fb4ec]/60 ${
+                  className={`ck-calendar-card relative shrink-0 cursor-pointer snap-start rounded-xl border p-3.5 transition duration-200 hover:-translate-y-0.5 hover:border-[#8fb4ec]/50 hover:shadow-[0_10px_28px_-16px_rgb(0_0_0/0.9)] focus-visible:border-[#8fb4ec]/60 ${
                     live
                       ? "border-[#8fb4ec]/70 bg-gradient-to-b from-[#3f78d8]/[0.24] to-black/55 shadow-[0_0_26px_rgb(63_120_216/0.3)]"
                       : isNext

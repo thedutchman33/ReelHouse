@@ -371,7 +371,7 @@ function NextRaceCard({
   };
   return (
     <section className="f1-card relative overflow-hidden rounded-2xl p-5 md:p-8">
-      <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
+      <div className="f1-hero-grid relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="rounded-full bg-[#e10600]/15 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-[#ff5347]">
@@ -389,12 +389,12 @@ function NextRaceCard({
 
           {/* "Mexico City" on the first line, "Grand Prix" red beneath it —
               the F1 Bold two-line lockup. */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+          <div className="f1-hero-headline mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
             <h2 className="min-w-0 flex-1 font-f1 text-[clamp(1.75rem,8vw,3.75rem)] font-bold uppercase leading-[0.95] tracking-wide text-white">
               {m.meeting_name.replace(/ Grand Prix$/i, "")}
               <span className="block text-[#e10600]">{" "}Grand Prix</span>
             </h2>
-            <div className="ml-auto w-full shrink-0 sm:w-auto">
+            <div className="w-full shrink-0 lg:ml-auto lg:w-auto">
               <WatchLiveButton
                 now={now}
                 targetISO={next.date_start}
@@ -410,7 +410,14 @@ function NextRaceCard({
             <time dateTime={m.date_start}>{dayRange(m.date_start, m.date_end ?? m.date_start)}</time>
           </p>
 
-          <div className="mt-6 w-full max-w-md">
+          {/* Before the session starts, WatchLiveButton above already carries
+              the countdown; below `lg` the repeat only pushed the circuit map
+              down. Live/grace panels stay at every width. */}
+          <div
+            className={`f1-hero-countdown mt-6 w-full max-w-md ${
+              liveNow || inGrace ? "f1-hero-live" : "hidden lg:block"
+            }`}
+          >
             <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.22em] text-white/50">
               {liveNow ? "Live session" : inGrace ? "Session ended" : `${next.session_name} in`}
             </p>
@@ -425,7 +432,7 @@ function NextRaceCard({
         {/* Circuit map — the calendar sheet's sector plate, with its HUD */}
         {/* Same plate column as the cricket hero — shared fixed heights keep
             the two pages' hero cards identical on every breakpoint. */}
-        <div className="hero-plate-col flex w-[230px] shrink-0 flex-col items-center sm:w-[280px] lg:w-[330px] xl:w-[380px]">
+        <div className="hero-plate-col mx-auto flex w-[230px] shrink-0 flex-col items-center sm:w-[280px] lg:mx-0 lg:w-[330px] xl:w-[380px]">
           <div className="f1-hero-plate">
             <CircuitMap3D
               variant="sectors"

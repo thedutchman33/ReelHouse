@@ -42,6 +42,12 @@ import { useEffect, useState } from "react";
  */
 const MIN_VISIBLE_MS = 1100;
 
+/**
+ * Phones get the same brand beat, compressed: the CSS curtain is shortened to
+ * 620ms below 768px, and this keeps the JS minimum in step with it.
+ */
+const PHONE_MIN_VISIBLE_MS = 620;
+
 /** A repeat visit in the same tab already knows the brand — barely hold it. */
 const REPEAT_VISIBLE_MS = 240;
 
@@ -122,7 +128,12 @@ export default function BootSplash() {
 
   useEffect(() => {
     let cancelled = false;
-    const visitMinimum = hasBooted() ? REPEAT_VISIBLE_MS : MIN_VISIBLE_MS;
+    const phone = window.matchMedia("(max-width: 767px)").matches;
+    const visitMinimum = hasBooted()
+      ? REPEAT_VISIBLE_MS
+      : phone
+        ? PHONE_MIN_VISIBLE_MS
+        : MIN_VISIBLE_MS;
 
     const minimum = new Promise<void>((resolve) => {
       window.setTimeout(resolve, remainingMinimum(visitMinimum));

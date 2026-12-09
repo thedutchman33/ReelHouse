@@ -1054,10 +1054,10 @@ function TelemetryInner({
               {picks.length} / 4 laps loaded
             </p>
           </div>
-        <div className="flex flex-col gap-4 md:flex-row">
-          <div className="md:w-2/5">
+        <div className="f1-telemetry-split flex flex-col gap-4 md:flex-row">
+          <div className="f1-telemetry-picks md:w-2/5">
             <div className="flex w-full items-center justify-center">
-              <dl className="grid w-full grid-cols-1 gap-3 lg:grid-cols-2">
+              <dl className="f1-telemetry-picks-grid grid w-full grid-cols-1 gap-3 lg:grid-cols-2">
                 {loading || !store
                   ? picks.slice(0, 4).map((p, i) => (
                       <div
@@ -1097,7 +1097,7 @@ function TelemetryInner({
               </dl>
             </div>
           </div>
-          <div className="md:w-3/5">
+          <div className="f1-telemetry-map md:w-3/5">
             <TrackMapCard
               rows={store?.dominationRows ?? []}
               corners={store?.corners ?? []}

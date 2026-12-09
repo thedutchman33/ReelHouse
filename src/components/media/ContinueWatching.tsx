@@ -91,7 +91,7 @@ export default function ContinueWatching() {
 
   return (
     // The footer links here (/#continue), so the anchor has to be real.
-    <section id="continue" className="group/row relative mb-8 scroll-mt-24">
+    <section id="continue" className="rh-row group/row relative mb-8 scroll-mt-24">
       {/* Same editorial header as every other home row: uppercase eyebrow
           over the display-face heading; Clear all aligns to the heading. */}
       <div className="mb-3 flex w-full items-end justify-between gap-4 px-6 md:px-16">

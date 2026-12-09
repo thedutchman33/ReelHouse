@@ -363,6 +363,196 @@
     transform: scale(1) rotate(0);
   }
 }
+/* -------------------------- portrait breakpoints ------------------------- */
+/* The season strip is a horizontal rail at every width, but a 132px card
+   showed six cramped cards on a portrait tablet and four on an iPad mini.
+   Keep the rail and give the cards enough width to show a team and a date. */
+.ck-calendar-card {
+  width: 132px;
+}
+@media (max-width: 767.98px) and (pointer: coarse) {
+  .ck-calendar-card {
+    width: 148px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1279.98px) and (orientation: portrait) and (pointer: coarse) {
+  .ck-calendar-card {
+    width: 190px;
+  }
+}
+
+/* A portrait tablet keeps the desktop two-column hero — copy left, venue plate
+   right — but not the desktop title/action row inside the copy column: side by
+   side the Watch Live panel squeezed "SRI LANKA" to a sliver and covered it.
+   Stack the headline instead and keep the ground beside it. */
+@media (min-width: 768px) and (max-width: 1279.98px) and (orientation: portrait) and (pointer: coarse) {
+  .ck-hero-grid.ck-hero-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1.25rem;
+    align-items: center;
+  }
+  .ck-hero-headline.ck-hero-headline {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ck-hero-headline > .ck-hero-action {
+    width: 100%;
+  }
+  .ck-hero-title > span {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+  .ck-hero-plate.ck-hero-plate {
+    margin-left: 0;
+    margin-right: 0;
+  }
+  /* The Watch Live panel already carries the countdown in this hero. A score
+     still belongs below the title; a second set of countdown cells does not. */
+  .ck-hero-score.ck-hero-score:not(.ck-has-score) {
+    display: none;
+  }
+}
+
+@media (max-width: 1279.98px) and (orientation: portrait) and (pointer: coarse) {
+  /* The plate carries fixed heights shared with /f1 on desktop; portrait
+     tablets keep the ground beside the copy, so let the column grow to fit the
+     map plus its caption instead of clipping it. */
+  .ck-hero-plate.hero-plate-col {
+    height: auto;
+  }
+}
+
+/* Touch phones and tablets (either orientation): the venue caption sits under
+   the map in a 230–330px column, so cap it there and let a long ground name
+   wrap to two centred lines — the desktop single-line 320px ellipsis clipped
+   the start of the name in the narrower column. */
+@media (max-width: 1279.98px) and (pointer: coarse) {
+  .ck-hero-plate.ck-hero-plate > p,
+  .ck-hero-venue.ck-hero-venue {
+    max-width: 100%;
+  }
+  .ck-hero-venue.ck-hero-venue {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    text-overflow: clip;
+    /* One step down from the desktop 18px so the whole name fits two lines. */
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 767.98px) and (orientation: portrait) and (pointer: coarse) {
+  /* Phones stack the plate under the copy, where the caption only pushed the
+     hero down — the metadata line above already names the venue. */
+  .ck-hero-plate > p {
+    display: none;
+  }
+}
+
+@media (max-width: 639.98px) and (pointer: coarse) {
+  .ck-hero-plate.ck-hero-plate {
+    width: 100%;
+  }
+  .ck-meta-sep {
+    display: none;
+  }
+
+  /* The player-of-the-match stats sit under the identity on phones and share
+     the row equally, instead of leaving one small tile stranded on the left. */
+  .ck-pom-stats > .ck-pom-stat {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* The crest already identifies the side; dropping the tiny duplicate flag
+     leaves enough room for "New Zealand" in the half-width team cell. */
+  .ck-team-flag {
+    display: none;
+  }
+  .ck-team-name {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  /* Phone scorecards: keep the figures that matter and drop secondary
+     columns. The full dismissal and boundary detail remains in each row's
+     title/accessible table text; the table no longer needs a sideways swipe. */
+  .ck-score-table.ck-score-compact {
+    width: calc(100% - 4px);
+    min-width: 0;
+    table-layout: fixed;
+  }
+  .ck-score-compact th:nth-child(2),
+  .ck-score-compact td:nth-child(2),
+  .ck-score-compact th:nth-child(5),
+  .ck-score-compact td:nth-child(5),
+  .ck-score-compact th:nth-child(6),
+  .ck-score-compact td:nth-child(6) {
+    display: none;
+  }
+  .ck-score-compact th:nth-child(1),
+  .ck-score-compact td:nth-child(1) {
+    width: auto;
+    max-width: none;
+  }
+  .ck-score-compact th:nth-child(3),
+  .ck-score-compact td:nth-child(3),
+  .ck-score-compact th:nth-child(4),
+  .ck-score-compact td:nth-child(4) {
+    width: 40px;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .ck-score-compact th:nth-child(7),
+  .ck-score-compact td:nth-child(7) {
+    width: 48px;
+    padding-left: 4px;
+    padding-right: 12px;
+  }
+  .ck-score-compact th:first-child,
+  .ck-score-compact td:first-child {
+    padding-left: 12px;
+  }
+
+  .ck-bowling-table.ck-bowling-compact {
+    min-width: 0;
+    table-layout: fixed;
+  }
+  .ck-bowling-compact th:nth-child(3),
+  .ck-bowling-compact td:nth-child(3) {
+    display: none;
+  }
+  .ck-bowling-compact th:nth-child(1),
+  .ck-bowling-compact td:nth-child(1) {
+    width: auto;
+    max-width: none;
+  }
+  .ck-bowling-compact th:nth-child(2),
+  .ck-bowling-compact td:nth-child(2),
+  .ck-bowling-compact th:nth-child(4),
+  .ck-bowling-compact td:nth-child(4),
+  .ck-bowling-compact th:nth-child(5),
+  .ck-bowling-compact td:nth-child(5) {
+    width: 36px;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .ck-bowling-compact th:nth-child(6),
+  .ck-bowling-compact td:nth-child(6) {
+    width: 48px;
+    padding-left: 4px;
+    padding-right: 12px;
+  }
+  .ck-bowling-compact th:first-child,
+  .ck-bowling-compact td:first-child {
+    padding-left: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ck-in,
   .ck-bar,

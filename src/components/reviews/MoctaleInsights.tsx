@@ -213,7 +213,7 @@ function VibeChart({ snapshot }: { snapshot: MoctaleSnapshot }) {
         Vibe Chart
       </p>
 
-      <div className="relative flex-1 px-0 md:px-5">
+      <div className="moctale-vibe-body relative flex-1 px-0 md:px-5">
         <div className="relative mx-auto h-[280px] w-full max-w-[298px]">
           <svg
             aria-label="Vibe chart, hover a genre to see its share"
@@ -237,6 +237,7 @@ function VibeChart({ snapshot }: { snapshot: MoctaleSnapshot }) {
                 <path
                   key={slice.slug}
                   aria-label={`${slice.label}: ${vibePercentLabel(slice.percent)}`}
+                  className="focus:outline-none"
                   d={path}
                   fill={slice.color}
                   onPointerEnter={() => setHoveredSlug(slice.slug)}
@@ -280,7 +281,7 @@ function VibeChart({ snapshot }: { snapshot: MoctaleSnapshot }) {
           ) : null}
         </div>
 
-        <div className="z-[20] -mt-12 my-4 flex w-full flex-col gap-2 px-6">
+        <div className="moctale-vibe-legend z-[20] -mt-12 my-4 flex w-full flex-col gap-2 px-6">
           <div className="hidden w-full flex-col gap-3 md:flex xl:flex-col">
             {slices.map((slice) => (
               <div
@@ -289,7 +290,7 @@ function VibeChart({ snapshot }: { snapshot: MoctaleSnapshot }) {
               >
                 <a
                   aria-label={`${slice.label} genre: ${slice.percent}%`}
-                  className="group flex cursor-pointer flex-row items-center gap-4"
+                  className="group flex cursor-pointer flex-row items-center gap-4 focus:outline-none"
                   href={`/browse?genre=${encodeURIComponent(slice.label)}`}
                   onPointerEnter={() => setHoveredSlug(slice.slug)}
                   onPointerLeave={() => setHoveredSlug(null)}
@@ -416,6 +417,7 @@ function MeterGauge({
               <path
                 key={bucket.key}
                 aria-label={`${bucket.label}: ${percentLabel(bucket.percent)}, ${bucket.votes} votes`}
+                className="focus:outline-none"
                 d={path}
                 fill={bucket.color}
                 onBlur={() => setHoveredKey(null)}
@@ -468,12 +470,12 @@ function MeterGauge({
       </div>
 
       <div className="z-[5000] flex w-full flex-col gap-1 px-2 sm:px-4">
-        <div className="hidden w-full items-center justify-between gap-2 md:flex">
+        <div className="moctale-meter-row hidden w-full items-center justify-between gap-2 md:flex">
           {buckets.map((bucket) => (
             <div
               key={bucket.key}
               aria-label={`${bucket.label}: ${percentLabel(bucket.percent)}`}
-              className="group flex cursor-pointer flex-row items-center whitespace-nowrap py-2"
+              className="group flex cursor-pointer flex-row items-center whitespace-nowrap py-2 focus:outline-none"
               onBlur={() => setHoveredKey(null)}
               onFocus={() => setHoveredKey(bucket.key)}
               onPointerEnter={() => setHoveredKey(bucket.key)}
@@ -497,12 +499,12 @@ function MeterGauge({
           ))}
         </div>
 
-        <div className="flex w-full flex-col space-y-1 px-2 py-1 md:hidden">
+        <div className="moctale-meter-stack flex w-full flex-col space-y-1 px-2 py-1 md:hidden">
           {[...buckets].reverse().map((bucket) => (
             <div
               key={`mobile-${bucket.key}`}
               aria-label={`${bucket.label}: ${percentLabel(bucket.percent)}`}
-              className="flex cursor-pointer flex-row items-center justify-between px-1 py-0.5"
+              className="flex cursor-pointer flex-row items-center justify-between px-1 py-0.5 focus:outline-none"
               onPointerEnter={() => setHoveredKey(bucket.key)}
               onPointerLeave={() => setHoveredKey(null)}
               tabIndex={0}
@@ -639,7 +641,7 @@ function ReviewRow({
 
 function EmptyReviews() {
   return (
-    <article className={`${CARD_CLASS} lg:h-[var(--moctale-card-height)]`}>
+    <article className={`${CARD_CLASS} moctale-reviews lg:h-[var(--moctale-card-height)]`}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-white">
           Top Reviews
@@ -672,7 +674,7 @@ function TopReviews({ snapshot }: { snapshot: MoctaleSnapshot }) {
 
   return (
     <article
-      className={`${CARD_CLASS} ${
+      className={`${CARD_CLASS} moctale-reviews ${
         anyExpanded ? "" : "lg:h-[var(--moctale-card-height)]"
       }`}
     >
@@ -743,7 +745,9 @@ export default function MoctaleInsights({
       data-moctale-insights=""
     >
       <div
-        className={`grid w-full items-start gap-3 sm:gap-4 ${
+        className={`moctale-insights-grid grid w-full items-start gap-3 sm:gap-4 ${
+          hasVibes ? "moctale-has-vibes " : ""
+        }${
           hasVibes
             ? "lg:grid-cols-[minmax(260px,0.9fr)_minmax(0,1.25fr)_minmax(0,1.6fr)]"
             : "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)]"

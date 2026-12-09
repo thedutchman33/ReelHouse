@@ -27,7 +27,7 @@ export const revalidate = 300;
 
 export default function Formula1Page() {
   return (
-    <div className={`f1-root relative isolate container-rh pt-14 pb-8 ${f1Text.variable}`}>
+    <div className={`f1-root relative isolate container-rh pb-8 pt-20 lg:pt-14 ${f1Text.variable}`}>
       {/* Official F1 mark as a page watermark: white via filter, faded to a
           whisper and soft-masked so it never competes with the data. Fixed so
           it sits behind the cards while the long dashboard scrolls. */}

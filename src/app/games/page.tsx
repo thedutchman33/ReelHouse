@@ -17,7 +17,7 @@ export default async function GamesPage() {
   const feed = await getBrowserGames();
 
   return (
-    <div className="games-accent relative isolate min-h-screen overflow-hidden">
+    <div className="games-accent relative isolate min-h-[100dvh] overflow-hidden">
       {/* Ambient arcade wash: a golden bloom plus a faint grid, both masked
           so they sit behind the directory without competing with the art. */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">

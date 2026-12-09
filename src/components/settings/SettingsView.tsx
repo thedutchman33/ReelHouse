@@ -32,6 +32,7 @@ import {
 } from "@/lib/library";
 import { rovingKeyDown, usePopover } from "@/lib/use-popover";
 import AccountPanel from "./AccountPanel";
+import InstallApp from "./InstallApp";
 
 const GREEN_BUTTON =
   "rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-ink transition hover:bg-accent-strong disabled:opacity-50";
@@ -39,6 +40,23 @@ const RED_BUTTON =
   "rounded-lg bg-rose-800 px-3 py-2 text-sm font-medium text-white transition hover:bg-rose-700 disabled:opacity-50";
 const QUIET_BUTTON =
   "rounded-lg bg-zinc-800 px-3 py-2 text-sm font-medium text-white transition hover:bg-zinc-700";
+
+/**
+ * Mounts its children only below 768px. Used for the entries that exist for the
+ * phone experience (install, reduced effects) so the tablet and desktop
+ * settings page keeps exactly the rows it had before.
+ */
+function PhoneOnly({ children }: { children: React.ReactNode }) {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 767px)");
+    const update = () => setPhone(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return phone ? <>{children}</> : null;
+}
 
 function Section({
   id,
@@ -426,7 +444,23 @@ export default function SettingsView() {
                 })}
               </div>
             </div>
+            <PhoneOnly>
+              <Row
+                title="Reduce effects"
+                description="Turns off background blur and heavy shadows. On automatically when the browser reports Data Saver or a low-memory device."
+              >
+                <Toggle
+                  value={settings.reduceEffects}
+                  onChange={(value) => updateSettings({ reduceEffects: value })}
+                  label="Reduce effects"
+                />
+              </Row>
+            </PhoneOnly>
           </Section>
+
+          <PhoneOnly>
+            <InstallApp />
+          </PhoneOnly>
 
           <Section
             id="language"

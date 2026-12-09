@@ -186,7 +186,7 @@ export default function SearchOverlay({
         role="dialog"
         aria-modal="true"
         aria-label="Search movies and series"
-        className="rh-modal mx-auto mt-[calc(8vh_+_env(safe-area-inset-top))] w-[calc(100%_-_2rem)] max-w-2xl"
+        className="rh-modal mx-auto mt-[calc(6dvh_+_env(safe-area-inset-top))] w-[calc(100%_-_2rem)] max-w-2xl sm:mt-[calc(8dvh_+_env(safe-area-inset-top))]"
       >
         {/* Input panel */}
         <form onSubmit={submit} role="search">
@@ -224,7 +224,7 @@ export default function SearchOverlay({
 
         {/* Results panel — visually connected below the input. Scrollbar is
             hidden like every rail in the design system; wheel/touch still scroll. */}
-        <div className="no-scrollbar mt-4 max-h-[62vh] overflow-y-auto rounded-2xl border border-white/10 bg-[rgb(24_25_28/0.94)] p-4 shadow-[0_24px_70px_rgba(0,0,0,0.5)] backdrop-blur-2xl backdrop-saturate-150">
+        <div className="no-scrollbar mt-3 max-h-[58dvh] overflow-y-auto overscroll-contain sm:mt-4 sm:max-h-[62dvh] rounded-2xl border border-white/10 bg-[rgb(24_25_28/0.94)] p-4 shadow-[0_24px_70px_rgba(0,0,0,0.5)] backdrop-blur-2xl backdrop-saturate-150">
           {showRecent && (
             <section aria-label="Recent searches" className="mb-2">
               <div className="flex items-center justify-between px-1">

@@ -23,8 +23,11 @@ function FlameIcon() {
 
 export default function ReleaseNotice({
   notice,
+  className = "",
 }: {
   notice: ReleaseNoticeModel;
+  /** Layout hook for the in-flow phone/tablet placement. */
+  className?: string;
 }) {
   const interested =
     notice.interested && notice.interested > 0 ? notice.interested : null;
@@ -33,7 +36,7 @@ export default function ReleaseNotice({
     <aside
       aria-label={`${notice.label}: ${formatReleaseDate(notice.date)}`}
       data-release-notice={notice.kind}
-      className="pointer-events-auto w-[280px] max-w-[calc(100vw-2rem)] rounded-xl border border-white/10 bg-[#111114]/90 px-4 py-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.42)] backdrop-blur-md"
+      className={`pointer-events-auto w-[280px] max-w-[calc(100vw-2rem)] rounded-xl border border-white/10 bg-[#111114]/90 px-4 py-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.42)] backdrop-blur-md ${className}`}
     >
       <p className="text-[11px] font-medium leading-4 text-[#A1A1AA]">
         {notice.label}

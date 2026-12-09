@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { effectiveQuality, useSettings } from "@/lib/preferences";
 import { placeholderArt } from "@/lib/utils";
 import type { MediaType } from "@/types";
 
@@ -24,8 +25,21 @@ import type { MediaType } from "@/types";
 // missing size can never leave a hole where the artwork should be.
 const TMDB = /^https:\/\/image\.tmdb\.org\/t\/p\/(?:w\d+|original)(\/.+)$/;
 
-const POSTER_WIDTHS = [342, 500, 780];
-const BACKDROP_WIDTHS = [300, 780, 1280, 1920];
+// Width ladders per performance mode. The default/HD ladders are the originals,
+// byte for byte, so a fresh install renders exactly what it rendered before;
+// only an explicit (or auto-detected low-end) Performance choice sees fewer
+// candidates. A narrower srcSet means the browser downloads a smaller file, not
+// a blurrier one: every step is still a real TMDB size for the same crop.
+const POSTER_WIDTHS: Record<"performance" | "default" | "hd", number[]> = {
+  performance: [185, 342],
+  default: [342, 500],
+  hd: [342, 500, 780],
+};
+const BACKDROP_WIDTHS: Record<"performance" | "default" | "hd", number[]> = {
+  performance: [300, 780],
+  default: [780, 1280],
+  hd: [300, 780, 1280, 1920],
+};
 
 // Matches .rail-item (148-196px) and the browse/my-list grids (up to ~230px).
 const CARD_SIZES =
@@ -79,6 +93,8 @@ export default function PosterImage({
   // documented size) still renders the same artwork. Only if that fails too
   // does the placeholder take over. Keyed by src so a recycled component —
   // the hero carousel, a new search result — starts clean.
+  const { quality } = useSettings();
+  const mode = effectiveQuality(quality);
   const [plainSrc, setPlainSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
@@ -111,7 +127,7 @@ export default function PosterImage({
         responsive
           ? srcSetFor(
               src!,
-              variant === "poster" ? POSTER_WIDTHS : BACKDROP_WIDTHS
+              variant === "poster" ? POSTER_WIDTHS[mode] : BACKDROP_WIDTHS[mode]
             )
           : undefined
       }

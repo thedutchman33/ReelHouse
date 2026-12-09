@@ -11,7 +11,6 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
-  type RefObject,
 } from "react";
 import { useIsMobile } from "@/hooks/use-is-mobile";
 
@@ -179,20 +178,31 @@ export interface ChartKitProps {
 // Internals
 // ---------------------------------------------------------------------------
 
-/** Shared element-size hook (the chart boxes measure their wrapper). */
-export function useElementSize(): [RefObject<HTMLDivElement | null>, { w: number; h: number }] {
-  const ref = useRef<HTMLDivElement | null>(null);
+/**
+ * Shared element-size hook (the chart boxes measure their wrapper).
+ *
+ * A callback ref, not a one-shot effect: the track map mounts its measured box
+ * only after its payload loads, so a mount-time `ref.current` read left it at
+ * the 760×220 fallback and the SVG overflowed narrower columns (tablets).
+ */
+export function useElementSize(): [
+  (el: HTMLDivElement | null) => void,
+  { w: number; h: number },
+] {
   const [size, setSize] = useState({ w: 760, h: 220 });
-  useEffect(() => {
-    const el = ref.current;
+  const observer = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
     if (!el) return;
     const ro = new ResizeObserver((entries) => {
       const r = entries[0].contentRect;
       setSize({ w: r.width, h: r.height });
     });
     ro.observe(el);
-    return () => ro.disconnect();
+    observer.current = ro;
   }, []);
+  useEffect(() => () => observer.current?.disconnect(), []);
   return [ref, size];
 }
 

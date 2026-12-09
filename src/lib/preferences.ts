@@ -20,6 +20,13 @@ export interface AppSettings {
   country: string;
   saveHistory: boolean;
   hideMature: boolean;
+  /**
+   * Drop backdrop blur and other costly effects. Auto-enabled on a low-end or
+   * data-saver device (see detectLowEnd) and editable from the phone settings
+   * page. Stored as an explicit boolean so a manual choice is never overridden
+   * by detection afterwards.
+   */
+  reduceEffects: boolean;
 }
 
 const KEY = "reelhouse:settings";
@@ -30,7 +37,40 @@ export const DEFAULT_SETTINGS: AppSettings = {
   country: "auto",
   saveHistory: true,
   hideMature: false,
+  reduceEffects: false,
 };
+
+interface NetworkInformationLike {
+  saveData?: boolean;
+}
+
+/**
+ * Cheap-device / data-saver test used for both the effects default and Auto
+ * quality. Gated on a coarse pointer so a desktop browser is never affected,
+ * even on a 4 GB laptop.
+ */
+export function detectLowEnd(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (!window.matchMedia("(pointer: coarse)").matches) return false;
+    const nav = navigator as Navigator & {
+      connection?: NetworkInformationLike;
+      deviceMemory?: number;
+    };
+    if (nav.connection?.saveData) return true;
+    return typeof nav.deviceMemory === "number" && nav.deviceMemory <= 4;
+  } catch {
+    return false;
+  }
+}
+
+/** Resolves `auto` to the quality ladder that matches this device. */
+export function effectiveQuality(
+  quality: QualityMode
+): Exclude<QualityMode, "auto"> {
+  if (quality !== "auto") return quality;
+  return detectLowEnd() ? "performance" : "hd";
+}
 
 let cache: AppSettings = DEFAULT_SETTINGS;
 let loaded = false;
@@ -40,7 +80,7 @@ function read(): AppSettings {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
   try {
     const raw = window.localStorage.getItem(KEY);
-    if (!raw) return DEFAULT_SETTINGS;
+    if (!raw) return { ...DEFAULT_SETTINGS, reduceEffects: detectLowEnd() };
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
     return {
       quality: isQuality(parsed.quality) ? parsed.quality : DEFAULT_SETTINGS.quality,
@@ -54,6 +94,10 @@ function read(): AppSettings {
         typeof parsed.hideMature === "boolean"
           ? parsed.hideMature
           : DEFAULT_SETTINGS.hideMature,
+      reduceEffects:
+        typeof parsed.reduceEffects === "boolean"
+          ? parsed.reduceEffects
+          : detectLowEnd(),
     };
   } catch {
     return DEFAULT_SETTINGS;

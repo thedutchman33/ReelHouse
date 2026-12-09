@@ -39,7 +39,7 @@ export default async function BrowseView({
     providers ?? featuredProviders(await getWatchProviders("US"));
 
   return (
-    <div className="relative isolate min-h-screen overflow-hidden">
+    <div className="relative isolate min-h-[100dvh] overflow-hidden">
       {/* The section's own mark sits behind the grid, the way the F1 and cricket
           pages carry theirs. /browse (type "all") is the generic catalog and
           stays plain. */}

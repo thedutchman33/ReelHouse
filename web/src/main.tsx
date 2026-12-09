@@ -20,6 +20,18 @@ if (bootUrl.searchParams.has("rh-reload")) {
   window.history.replaceState(null, "", bootUrl.toString());
 }
 
+// App-shell caching for the installed app. Production builds only: a service
+// worker in `vite dev` would cache hot-reload assets and make development
+// stale and confusing.
+if (__RH_PROD__ && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => {
+      // Offline support is an enhancement; a failed registration never blocks
+      // the app.
+    });
+  });
+}
+
 const container = document.getElementById("root");
 if (!container) throw new Error("Missing #root");
 

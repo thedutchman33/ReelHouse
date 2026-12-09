@@ -63,11 +63,34 @@ function staticHeadersPlugin(): Plugin {
       const outDir = path.join(root, "web-dist");
       fs.mkdirSync(outDir, { recursive: true });
       fs.writeFileSync(path.join(outDir, "_headers"), headersFile(), "utf8");
+
+      // Preload the two UI faces. They are hashed, so the links can only be
+      // written once the bundle exists. A phone pays for the font swap on the
+      // first paint otherwise; the preload puts the request beside the CSS
+      // instead of behind it. Desktop rendering is unchanged.
+      const htmlPath = path.join(outDir, "index.html");
+      if (!fs.existsSync(htmlPath)) return;
+      const assetsDir = path.join(outDir, "assets");
+      if (!fs.existsSync(assetsDir)) return;
+      const faces = fs
+        .readdirSync(assetsDir)
+        .filter((file) => /^(Inter-latin|BebasNeue-latin)-.+\.woff2$/.test(file));
+      if (!faces.length) return;
+      const tags = faces
+        .map(
+          (file) =>
+            `    <link rel="preload" href="/assets/${file}" as="font" type="font/woff2" crossorigin />`
+        )
+        .join("\n");
+      const html = fs.readFileSync(htmlPath, "utf8");
+      if (!html.includes('rel="preload" as="font"')) {
+        fs.writeFileSync(htmlPath, html.replace("</head>", `${tags}\n  </head>`), "utf8");
+      }
     },
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root: __dirname,
   // Serve the existing public/ tree (logo, favicons, provider wordmarks, the F1
   // and cricket brand art, flags, boards) exactly as the Next app does.
@@ -94,6 +117,7 @@ export default defineConfig({
   define: {
     ...publicEnvDefines(),
     __RH_DEPLOY_TARGET__: JSON.stringify("cloudflare-workers"),
+    __RH_PROD__: JSON.stringify(mode === "production"),
   },
   esbuild: {
     jsx: "automatic",
@@ -133,4 +157,4 @@ export default defineConfig({
       "/auth": { target: "http://127.0.0.1:8787", changeOrigin: true },
     },
   },
-});
+}));

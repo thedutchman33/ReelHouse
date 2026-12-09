@@ -34,10 +34,16 @@ const HOVER_INTENT_MS = 120;
 export default function MediaCard({
   item,
   linkRoot,
+  alwaysCaption = false,
 }: {
   item: MediaSummary;
   /** Section-scoped link prefix, e.g. "/anime" — keeps the section context. */
   linkRoot?: string;
+  /**
+   * Show the title/meta caption on every pointer type below `lg` (the watch
+   * recommendations rail); wider layouts keep the original hover-only card.
+   */
+  alwaysCaption?: boolean;
 }) {
   // Keep cards opt-out of viewport prefetching: the home page renders a large
   // catalog and prefetching every visible destination competes with its hero.
@@ -151,6 +157,16 @@ export default function MediaCard({
               ★ {rating}
             </span>
           )}
+
+          {/* Touch-only play cue. Pointer devices already get the centered
+              circle on hover; a phone gets a small permanent mark instead of
+              an unlabelled poster. */}
+          <span
+            aria-hidden
+            className="absolute bottom-2 right-2 hidden h-8 w-8 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/20 [@media(hover:none),(pointer:coarse)]:grid"
+          >
+            <PlayIcon size={14} />
+          </span>
         </div>
       </Link>
 
@@ -165,7 +181,11 @@ export default function MediaCard({
       {/* Touch caption: on (hover: none) devices the hover title never shows,
           so identify the card here instead. Hidden entirely on hover-capable
           devices to match the reference's image-only cards. */}
-      <div className="mt-2 px-0.5 hidden [@media(hover:none),(pointer:coarse)]:block">
+      <div
+        className={`mt-2 px-0.5 ${
+          alwaysCaption ? "block lg:hidden" : "hidden"
+        } [@media(hover:none),(pointer:coarse)]:block`}
+      >
         <h3 className="truncate font-sans text-[13px] font-semibold leading-snug text-text">
           {item.title}
         </h3>

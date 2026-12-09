@@ -174,8 +174,12 @@ function TeamScore({ team, align = "left" }: { team: ScorecardData["match"]["tea
       />
       <div className="min-w-0">
         <p className="flex items-center gap-1.5 text-[12px] font-medium uppercase tracking-[0.12em] text-white/45">
-          <TeamFlag team={{ name: team.name, abbreviation: team.abbreviation }} size="xs" />
-          <span className="truncate">{team.shortName || team.name}</span>
+          <TeamFlag
+            team={{ name: team.name, abbreviation: team.abbreviation }}
+            size="xs"
+            className="ck-team-flag"
+          />
+          <span className="ck-team-name truncate">{team.shortName || team.name}</span>
         </p>
         <p className="truncate font-f1 text-[20px] font-bold leading-none tabular-nums text-white">{team.score ?? "—"}</p>
       </div>
@@ -186,9 +190,11 @@ function TeamScore({ team, align = "left" }: { team: ScorecardData["match"]["tea
 function InningsTables({
   innings,
   colour,
+  full,
 }: {
   innings: ScorecardInnings;
   colour: string | null;
+  full: boolean;
 }) {
   return (
     <div className="space-y-3">
@@ -201,8 +207,12 @@ function InningsTables({
             {innings.score} ({innings.overs} ov)
           </p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-[13.5px]">
+        <div className="ck-scroll overflow-x-auto">
+          <table
+            className={`ck-score-table w-full min-w-[560px] border-collapse text-[13.5px] ${
+              full ? "" : "ck-score-compact"
+            }`}
+          >
             <thead>
               <tr className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-white/35">
                 <th scope="col" className="px-3 py-2 text-left">Batter</th>
@@ -273,8 +283,12 @@ function InningsTables({
         <div className="border-b border-white/[0.07] px-3 py-2">
           <p className="font-f1 text-[14px] font-bold uppercase tracking-[0.06em] text-white">Bowling</p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[420px] border-collapse text-[13.5px]">
+        <div className="ck-scroll overflow-x-auto">
+          <table
+            className={`ck-bowling-table w-full min-w-[420px] border-collapse text-[13.5px] ${
+              full ? "" : "ck-bowling-compact"
+            }`}
+          >
             <thead>
               <tr className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-white/35">
                 <th scope="col" className="px-3 py-2 text-left">Bowler</th>
@@ -334,6 +348,7 @@ export default function MatchCentre({
   const [gid, setGid] = useState<string>("");
   const [view, setView] = useState<View>("scorecard");
   const [inningsIndex, setInningsIndex] = useState(0);
+  const [fullScorecard, setFullScorecard] = useState(false);
   const [scorecard, setScorecard] = useState<ScorecardData | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -360,6 +375,12 @@ export default function MatchCentre({
     setView("scorecard");
     setInningsIndex(0);
   }, [requested, matches]);
+
+  // A full phone scorecard is useful for one innings, but the compact view is
+  // the safer default when the selected match or innings changes.
+  useEffect(() => {
+    setFullScorecard(false);
+  }, [gid, inningsIndex]);
 
   const selected = matches.find((match) => match.gid === gid) ?? filtered[0] ?? null;
   const selectedDayBreak = selected?.status === "live" && Boolean(selected.dayBreak);
@@ -434,8 +455,8 @@ export default function MatchCentre({
       />
 
       <div className="f1-card rounded-2xl p-4 md:p-6">
-        <div className="flex flex-col gap-5 md:flex-row">
-          <div className="w-full shrink-0 md:w-64">
+        <div className="flex flex-col gap-5 lg:flex-row">
+          <div className="w-full shrink-0 lg:w-64">
             <div className="flex flex-col gap-2.5">
               <Select
                 label="Format"
@@ -551,7 +572,7 @@ export default function MatchCentre({
                   <div className="mb-3 overflow-hidden rounded-xl border border-[#d9af6b]/30 bg-[linear-gradient(110deg,rgba(217,175,107,0.16),rgba(29,80,158,0.14)_52%,rgba(0,0,0,0.25))] shadow-[0_10px_32px_-18px_rgb(217_175_107/0.55)]">
                     <div className="h-px bg-gradient-to-r from-transparent via-[#d9af6b]/70 to-transparent" />
                     <div className="flex flex-wrap items-center gap-3 px-3.5 py-3 sm:gap-4">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#d9af6b]/40 bg-[#d9af6b]/10 text-[#d9af6b]">
+                      <span className="hidden h-10 w-10 shrink-0 place-items-center rounded-full border border-[#d9af6b]/40 bg-[#d9af6b]/10 text-[#d9af6b] sm:grid">
                         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.7} aria-hidden="true">
                           <path d="M8 4h8v4a4 4 0 0 1-8 0V4Z" />
                           <path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 12v4M9 20h6M10 16h4l1 4H9l1-4Z" strokeLinecap="round" strokeLinejoin="round" />
@@ -565,13 +586,13 @@ export default function MatchCentre({
                             bcciPlayerImageUrl(playerOfTheMatch.playerId),
                         }}
                         size={52}
-                        className="rounded-xl"
+                        className="ck-pom-avatar rounded-xl"
                       />
-                      <div className="min-w-0 flex-1">
+                      <div className="ck-pom-identity min-w-0 flex-1">
                         <p className="text-[11.5px] font-bold uppercase tracking-[0.2em] text-[#d9af6b]">
                           Player of the match
                         </p>
-                        <p className="mt-0.5 truncate font-f1 text-[22px] font-bold uppercase leading-none tracking-wide text-white">
+                        <p className="mt-0.5 font-f1 text-[20px] font-bold uppercase leading-tight tracking-wide text-white sm:truncate sm:text-[22px] sm:leading-none">
                           {playerOfTheMatch.firstName} {playerOfTheMatch.lastName}
                         </p>
                         <p className="mt-1 text-[13.5px] normal-case tracking-normal text-white/55">
@@ -585,9 +606,9 @@ export default function MatchCentre({
                           {pomRuns === 0 && pomWickets === 0 ? "Decisive contribution in the result." : null}
                         </p>
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <div className="ck-pom-stats flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
                         {pomRuns > 0 && (
-                          <span className="rounded-lg border border-[#d9af6b]/30 bg-black/25 px-3 py-2 text-center">
+                          <span className="ck-pom-stat rounded-lg border border-[#d9af6b]/30 bg-black/25 px-3 py-2 text-center">
                             <span className="block font-f1 text-[20px] font-bold leading-none tabular-nums text-white">
                               {pomRuns}
                             </span>
@@ -597,7 +618,7 @@ export default function MatchCentre({
                           </span>
                         )}
                         {pomWickets > 0 && (
-                          <span className="rounded-lg border border-[#d9af6b]/30 bg-black/25 px-3 py-2 text-center">
+                          <span className="ck-pom-stat rounded-lg border border-[#d9af6b]/30 bg-black/25 px-3 py-2 text-center">
                             <span className="block font-f1 text-[20px] font-bold leading-none tabular-nums text-white">
                               {pomWickets}/{pomConceded}
                             </span>
@@ -606,20 +627,35 @@ export default function MatchCentre({
                             </span>
                           </span>
                         )}
+                        {pomStrikeRate !== null && pomRuns > 0 && (
+                          <span className="ck-pom-stat flex flex-col justify-center rounded-lg border border-[#d9af6b]/30 bg-black/25 px-3 py-2 text-center sm:hidden">
+                            <span className="block font-f1 text-[20px] font-bold leading-none tabular-nums text-white">
+                              {formatDecimal(pomStrikeRate, 1)}
+                            </span>
+                            <span className="mt-0.5 block text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/40">
+                              Strike rate
+                            </span>
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.07] bg-[linear-gradient(100deg,rgba(29,80,158,0.18),rgba(0,0,0,0.2))] px-3 py-3">
-                  {displayTeams.map((team, index) => (
-                    <div key={team.id} className={`flex flex-1 ${index === 1 ? "justify-end" : ""}`}>
-                      <TeamScore team={team} align={index === 1 ? "right" : "left"} />
-                    </div>
-                  ))}
-                  <p className="min-w-[150px] flex-1 text-center text-[13px] font-normal leading-snug text-[#b9d7ff] sm:text-left">
-                    {header?.resultString || scorecard.match.resultString}
-                  </p>
+                <div className="rounded-xl border border-white/[0.07] bg-[linear-gradient(100deg,rgba(29,80,158,0.18),rgba(0,0,0,0.2))] px-3 py-3">
+                  <div className="ck-score-summary grid grid-cols-2 items-center gap-3 lg:flex lg:flex-wrap">
+                    {displayTeams.map((team, index) => (
+                      <div
+                        key={team.id}
+                        className={`flex min-w-0 flex-1 ${index === 1 ? "justify-end" : ""}`}
+                      >
+                        <TeamScore team={team} align={index === 1 ? "right" : "left"} />
+                      </div>
+                    ))}
+                    <p className="ck-score-result col-span-2 mt-0.5 border-t border-white/[0.07] pt-2 text-center text-[13px] font-normal leading-snug text-[#b9d7ff] lg:mt-0 lg:min-w-[150px] lg:flex-1 lg:border-0 lg:pt-0 lg:text-left">
+                      {header?.resultString || scorecard.match.resultString}
+                    </p>
+                  </div>
                 </div>
 
                 {scorecard.innings.length > 0 && (
@@ -655,7 +691,23 @@ export default function MatchCentre({
                 {view === "scorecard" ? (
                   <div className="mt-3">
                     {innings ? (
-                      <InningsTables innings={innings} colour={battingColour} />
+                      <>
+                        <div className="mb-2 flex justify-end sm:hidden">
+                          <button
+                            type="button"
+                            aria-pressed={fullScorecard}
+                            onClick={() => setFullScorecard((current) => !current)}
+                            className="rounded-md border border-white/10 bg-black/30 px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-white/65 transition hover:border-[#8fb4ec]/45 hover:text-white"
+                          >
+                            {fullScorecard ? "Compact view" : "Full scorecard"}
+                          </button>
+                        </div>
+                        <InningsTables
+                          innings={innings}
+                          colour={battingColour}
+                          full={fullScorecard}
+                        />
+                      </>
                     ) : (
                       <EmptyState title="Scorecard not published yet">
                         BCCI publishes the card once play starts.

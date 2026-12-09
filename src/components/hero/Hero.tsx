@@ -9,6 +9,7 @@ import {
   ChevronRightIcon,
   InfoIcon,
   PlayIcon,
+  StarIcon,
 } from "@/components/player/icons";
 import { useLiveWindows } from "@/components/live/use-live-windows";
 import { flagCodeFor } from "@/components/cricket/TeamFlag";
@@ -158,10 +159,12 @@ export default function Hero({ items }: { items: MediaSummary[] }) {
   const stripSlides = slides.slice(stripStart, stripStart + THUMB_WINDOW);
 
   return (
-    <section className="relative">
-      {/* min(560px, 100svh) keeps a phone in landscape from getting a hero
-          taller than its whole screen (which pushed the copy out of view). */}
-      <div className="relative h-[82svh] min-h-[min(560px,100svh)] max-h-[860px] w-full overflow-hidden">
+    <section className="rh-hero-portrait relative">
+      {/* The phone/tablet hero stops at 72svh so the next section (Continue
+          Watching when the viewer has progress) is visible above the bottom
+          bar. Desktop keeps its original 82svh framing. min(560px, 100svh)
+          keeps a landscape phone from pushing the copy out of view. */}
+      <div className="rh-hero-stage relative h-[72svh] min-h-[min(560px,100svh)] max-h-[860px] w-full overflow-hidden lg:h-[82svh] lg:min-h-[min(560px,100svh)]">
         {slides.map((slide, i) =>
           isMounted(i) ? (
             <div
@@ -175,6 +178,10 @@ export default function Hero({ items }: { items: MediaSummary[] }) {
                 <PosterImage
                   // The slide list only requires a poster, so a pick can lack a
                   // backdrop; use it in that case rather than a placeholder.
+                  // The backdrop is the clean key art: TMDB posters bake their
+                  // title into the bottom of the image, which showed a second
+                  // title behind the logo lockup on phones. Wide art has no
+                  // such lettering, so it stays the source at every width.
                   src={slide.item.backdropUrl ?? slide.item.posterUrl}
                   title={slide.item.title}
                   type={slide.item.type}
@@ -187,7 +194,7 @@ export default function Hero({ items }: { items: MediaSummary[] }) {
                   sizes="100vw"
                   // A 16:9 backdrop in a much wider frame has to lose height
                   // somewhere; biasing above centre keeps faces and titles in shot.
-                  className="h-full w-full object-cover object-[50%_32%]"
+                  className="rh-hero-art h-full w-full object-cover object-[50%_24%] lg:object-[50%_32%]"
                 />
               )}
             </div>
@@ -199,7 +206,9 @@ export default function Hero({ items }: { items: MediaSummary[] }) {
             leave the artwork readable. */}
         <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/75 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/55 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-r from-bg/90 via-bg/40 to-transparent sm:via-bg/20" />
+        {/* The left wash is desktop copy support; the portrait hero only needs
+            the bottom fade so the poster art stays visible behind the badges. */}
+        <div className="rh-hero-left-scrim absolute inset-0 hidden bg-gradient-to-r from-bg/90 via-bg/40 to-transparent sm:via-bg/20 lg:block" />
 
         {/* The copy, the thumbnail strip and the dots all sit on the page's one
             content column, so the hero's left edge lines up with every section
@@ -210,7 +219,7 @@ export default function Hero({ items }: { items: MediaSummary[] }) {
               the CTA row (reference hero anatomy). */}
           <div
             key={current.key}
-            className="max-w-[36rem] animate-fade-up pb-14 min-[1400px]:pb-7"
+            className="rh-hero-copy mx-auto max-w-[34rem] animate-fade-up pb-2 text-center lg:mx-0 lg:max-w-[36rem] lg:pb-14 lg:text-left min-[1400px]:pb-7"
           >
             {current.kind === "live" ? (
               <LiveCopy live={current.live} />
@@ -218,6 +227,34 @@ export default function Hero({ items }: { items: MediaSummary[] }) {
               <MediaCopy item={current.item} />
             )}
           </div>
+
+          {/* Portrait heroes centre their slide dots under the CTA row. */}
+          {count > 1 && (
+            <div className="rh-hero-dots-mobile mb-5 flex items-center justify-center gap-0.5 lg:hidden">
+              {slides.map((slide, i) => (
+                <button
+                  key={slide.key}
+                  type="button"
+                  onPointerDown={() => setAllMounted(true)}
+                  onFocus={() => setAllMounted(true)}
+                  onClick={() => selectSlide(i)}
+                  aria-label={`Show ${
+                    slide.kind === "live" ? slide.live.title : slide.item.title
+                  }`}
+                  aria-current={i === currentIndex}
+                  className="group grid h-9 w-8 place-items-center"
+                >
+                  <span
+                    className={`rounded-full transition-all ${
+                      i === currentIndex
+                        ? "h-2 w-6 bg-white"
+                        : "h-2 w-2 bg-white/40 group-hover:bg-white/70"
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {count > 1 && (
@@ -299,7 +336,7 @@ export default function Hero({ items }: { items: MediaSummary[] }) {
             </div>
 
             {/* Mobile/tablet: compact dots (the strip needs desktop room). */}
-            <div className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] right-6 z-20 flex items-center gap-1.5 min-[1400px]:hidden md:bottom-5 md:right-16">
+            <div className="rh-hero-dots-desktop absolute bottom-5 right-16 z-20 hidden items-center gap-1.5 lg:flex min-[1400px]:hidden">
               {slides.map((slide, i) => (
                 <button
                   key={slide.key}
@@ -335,12 +372,8 @@ export default function Hero({ items }: { items: MediaSummary[] }) {
 function MediaCopy({ item }: { item: MediaSummary }) {
   const rating = formatRating(item.rating);
   const year = yearOf(item.releaseDate);
-  const meta = [
-    year,
-    item.certification,
-    item.type === "tv" ? "Series" : "Film",
-  ].filter(Boolean);
   const genres = item.genres.slice(0, 4);
+  const metaGenres = genres.slice(0, 3).join(" · ");
   const detailHref = `/${item.type}/${item.tmdbId}`;
 
   return (
@@ -355,55 +388,67 @@ function MediaCopy({ item }: { item: MediaSummary }) {
         {item.logoUrl ? (
           <TitleLogo src={item.logoUrl} title={item.title} />
         ) : (
-          <h1 className="text-balance font-sans text-[2.6rem] font-extrabold leading-[1.03] tracking-[-0.02em] text-white sm:text-6xl lg:text-7xl">
+          <h1 className="rh-hero-title-text text-balance font-sans text-[2.6rem] font-extrabold leading-[1.03] tracking-[-0.02em] text-white sm:text-6xl lg:text-[3.4rem]">
             {item.title}
           </h1>
         )}
       </Link>
 
-      <div className="mt-2 space-y-1 text-sm font-semibold">
+      {/* Phone/tablet badges: rating, year, certification, genre on one
+          centred line. Desktop uses the fuller meta row below. */}
+      <div className="rh-hero-badges mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 text-[13px] font-semibold lg:hidden">
         {rating && (
-          <p className="text-[#4da6ff]">IMDb {rating}</p>
+          <span className="flex items-center gap-1 text-amber-400">
+            <span aria-hidden="true">★</span> {rating}
+          </span>
         )}
-        {meta.length > 0 && (
-          <p className="text-white/90">{meta.join(" • ")}</p>
+        {year && <span className="text-white/85">{year}</span>}
+        {item.certification && (
+          <span className="rounded border border-white/35 px-1.5 py-0.5 text-[11px] leading-none text-white/90">
+            {item.certification}
+          </span>
         )}
+        {genres[0] && <span className="text-white/85">{genres[0]}</span>}
+      </div>
+
+      <div className="rh-hero-meta mt-3 hidden flex-wrap items-center gap-x-3 gap-y-2 text-[16px] font-medium lg:flex">
+        {rating && (
+          <span className="flex items-center gap-1.5 font-bold text-white">
+            <StarIcon size={17} className="shrink-0 text-[#f5a623]" /> {rating}
+          </span>
+        )}
+        {year && <span className="text-white/60">{year}</span>}
+        {item.certification && (
+          <span className="inline-flex min-h-[24px] min-w-[32px] items-center justify-center rounded-md border border-white/30 px-1 text-[13px] font-semibold leading-none text-white/70">
+            {item.certification}
+          </span>
+        )}
+        {metaGenres && <span className="text-white/60">{metaGenres}</span>}
       </div>
 
       {item.overview && (
-        <p className="mt-2 line-clamp-2 max-w-xl text-sm leading-relaxed text-white/85 sm:text-[0.95rem]">
+        <p className="rh-hero-overview mt-3 hidden max-w-xl text-sm leading-relaxed text-white/80 sm:text-[0.95rem] lg:line-clamp-2">
           {item.overview}
         </p>
       )}
 
-      {genres.length > 0 && (
-        <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold text-white/90">
-          {genres.map((genre, i) => (
-            <span key={genre} className="flex items-center gap-2.5">
-              {i > 0 && (
-                <span aria-hidden="true" className="text-white/35">
-                  |
-                </span>
-              )}
-              {genre}
-            </span>
-          ))}
-        </p>
-      )}
-
-      <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-6 sm:gap-3">
-        {/* CTA row: solid white Watch Now, outlined More Info, square add-to-list. */}
+      <div className="rh-hero-ctas mt-5 flex items-center gap-2 sm:mt-6 sm:gap-3">
+        {/* Phone/tablet: Play, More Info and the square add control share one
+            row, like the reference. Desktop keeps Watch Now + More Info with
+            the same square control. */}
         <Link
           href={`/watch/${item.type}/${item.tmdbId}`}
-          className="inline-flex h-11 items-center justify-center gap-2.5 rounded-[10px] bg-white px-7 text-sm font-bold text-black transition hover:bg-white/90 active:scale-[0.99] sm:h-[54px] sm:px-8 sm:text-[17px]"
+          className="rh-hero-cta-primary inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-[10px] bg-white px-4 text-sm font-bold text-black transition hover:bg-white/90 active:scale-[0.99] lg:h-[54px] lg:flex-none lg:gap-2.5 lg:px-8 lg:text-[17px]"
         >
-          <PlayIcon size={20} /> Watch Now
+          <PlayIcon size={20} />
+          <span className="rh-hero-label-play lg:hidden">Play</span>
+          <span className="rh-hero-label-watch hidden lg:inline">Watch Now</span>
         </Link>
         <Link
           href={detailHref}
-          className="inline-flex h-11 items-center justify-center gap-2.5 rounded-[10px] border border-white/25 bg-white/[0.04] px-6 text-sm font-semibold text-white transition hover:border-white/45 hover:bg-white/10 sm:h-[54px] sm:px-7 sm:text-base"
+          className="rh-hero-cta-secondary inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-white/25 bg-white/[0.04] px-2 text-[13px] font-semibold text-white transition hover:border-white/45 hover:bg-white/10 min-[360px]:gap-2 min-[360px]:px-3 lg:h-[54px] lg:flex-none lg:gap-2.5 lg:px-7 lg:text-base"
         >
-          <InfoIcon size={22} /> More Info
+          <InfoIcon size={20} /> More Info
         </Link>
         <WatchlistButton item={item} variant="hero" />
       </div>
@@ -416,7 +461,7 @@ function MediaCopy({ item }: { item: MediaSummary }) {
 function LiveCopy({ live }: { live: LiveWindow }) {
   return (
     <>
-      <p className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#ff6a5f]">
+      <p className="rh-hero-live-eyebrow mb-3 flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#ff6a5f] lg:justify-start">
         <span
           aria-hidden="true"
           className="live-blink h-2 w-2 rounded-full bg-[#ff3b30] shadow-[0_0_8px_rgb(255_59_48/0.9)]"
@@ -432,7 +477,7 @@ function LiveCopy({ live }: { live: LiveWindow }) {
           {live.details.join(" · ")}
         </p>
       )}
-      <div className="mt-6 flex flex-wrap items-center gap-2.5 sm:mt-8">
+      <div className="rh-hero-live-ctas mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:mt-8 lg:justify-start">
         <Link
           href={live.href}
           className="inline-flex h-11 items-center gap-2 rounded-md bg-[#e10600] px-6 text-sm font-bold uppercase tracking-wide text-white shadow-[0_10px_30px_-10px_rgba(225,6,0,0.85)] transition hover:bg-[#ff2421] active:scale-[0.99] sm:h-12 sm:px-8 sm:text-base"
@@ -579,7 +624,7 @@ function CricketPoster({ teams }: { teams: NonNullable<LiveWindow["teams"]> }) {
 // documented w500 src before the text title.
 const TMDB_LOGO = /^https:\/\/image\.tmdb\.org\/t\/p\/(?:w\d+|original)(\/.+)$/;
 const LOGO_SIZES =
-  "(min-width: 1024px) 560px, (min-width: 640px) 460px, 340px";
+  "(min-width: 1024px) 500px, (min-width: 640px) 460px, 340px";
 
 function logoSrcSet(src: string): string | undefined {
   const path = TMDB_LOGO.exec(src)?.[1];
@@ -600,7 +645,7 @@ function TitleLogo({ src, title }: { src: string; title: string }) {
 
   if (failed) {
     return (
-      <h1 className="text-balance font-sans text-[2.6rem] font-extrabold leading-[1.03] tracking-[-0.02em] text-white sm:text-6xl lg:text-7xl">
+      <h1 className="text-balance font-sans text-[2.6rem] font-extrabold leading-[1.03] tracking-[-0.02em] text-white sm:text-6xl lg:text-[3.4rem]">
         {title}
       </h1>
     );
@@ -612,7 +657,7 @@ function TitleLogo({ src, title }: { src: string; title: string }) {
     // No fixed box height: the artwork keeps its own ratio and the metadata
     // follows directly beneath it. A fixed tall box left a dead gap under wide
     // wordmarks (e.g. THE HUNGER GAMES), pushing the title to the hero's top.
-    <div className="relative mb-1">
+    <div className="rh-hero-title relative mb-1 flex justify-center lg:justify-start">
       <h1 className="sr-only">{title}</h1>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -626,7 +671,7 @@ function TitleLogo({ src, title }: { src: string; title: string }) {
         loading="eager"
         decoding="async"
         fetchPriority="high"
-        className="block max-h-[92px] w-auto max-w-[340px] object-contain object-left drop-shadow-[0_4px_28px_rgba(0,0,0,0.85)] sm:max-h-[124px] sm:max-w-[460px] lg:max-h-[150px] lg:max-w-[560px]"
+        className="rh-hero-title-img block max-h-[92px] w-auto max-w-[min(82vw,340px)] object-contain object-center drop-shadow-[0_4px_28px_rgba(0,0,0,0.85)] sm:max-h-[124px] sm:max-w-[460px] lg:max-h-[120px] lg:max-w-[400px] lg:object-left"
         draggable={false}
       />
     </div>

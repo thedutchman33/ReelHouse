@@ -23,9 +23,11 @@ function PlusIcon() {
 export default function WatchlistButton({
   item,
   variant = "icon",
+  className = "",
 }: {
   item: MediaSummary;
-  variant?: "icon" | "hero" | "dock";
+  variant?: "icon" | "hero" | "dock" | "wide";
+  className?: string;
 }) {
   const inList = useIsInWatchlist(item.id);
   const [open, setOpen] = useState(false);
@@ -71,6 +73,30 @@ export default function WatchlistButton({
     );
   }
 
+  // Wide labelled action for phone/tablet CTAs (reference "+ My List").
+  if (variant === "wide") {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={handle}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label={label}
+          className={`inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-[10px] border px-4 text-sm font-bold backdrop-blur transition active:scale-[0.99] ${
+            inList
+              ? "border-accent bg-accent text-accent-ink"
+              : "border-white/25 bg-white/[0.07] text-white hover:border-white/45 hover:bg-white/10"
+          } ${className}`}
+        >
+          {inList ? <CheckIcon /> : <PlusIcon />}
+          <span className="truncate">My List</span>
+        </button>
+        {dialog}
+      </>
+    );
+  }
+
   if (variant === "hero") {
     // Hero row: the square add-to-list control next to Watch Now / More Info.
     return (
@@ -82,7 +108,7 @@ export default function WatchlistButton({
           aria-expanded={open}
           aria-label={label}
           title="Add to List"
-          className={`grid h-11 w-11 place-items-center rounded-[10px] border backdrop-blur transition sm:h-[54px] sm:w-[54px] ${
+          className={`grid h-12 w-12 shrink-0 place-items-center rounded-[10px] border backdrop-blur transition lg:h-[54px] lg:w-[54px] ${
             inList
               ? "border-accent bg-accent text-accent-ink"
               : "border-white/25 bg-white/[0.04] text-white hover:border-white/45 hover:bg-white/10"

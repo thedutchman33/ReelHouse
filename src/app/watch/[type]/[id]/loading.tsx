@@ -5,7 +5,7 @@ import { RowSkeleton, Skeleton } from "@/components/common/Skeleton";
 // the click always has an immediate response.
 export default function Loading() {
   return (
-    <div className="min-h-screen bg-black">
+    <div className="min-h-[100dvh] bg-black">
       <Skeleton className="aspect-video w-full rounded-none" />
       <div className="container-rh space-y-4 py-6">
         <Skeleton className="h-7 w-2/3 max-w-md" />

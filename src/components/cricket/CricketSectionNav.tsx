@@ -71,7 +71,7 @@ export default function CricketSectionNav() {
             href={`#${section.id}`}
             onClick={(event) => jump(event, section.id)}
             aria-current={current ? "location" : undefined}
-            className={`shrink-0 rounded-md px-3 py-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white max-sm:px-2.5 max-[360px]:px-1.5 ${
+            className={`shrink-0 rounded-md px-3 py-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white max-sm:px-2 max-sm:text-[10.5px] max-sm:tracking-[0.1em] ${
               current
                 ? "bg-[#1d509e]/25 text-white ring-1 ring-inset ring-[#3f78d8]/50"
                 : "text-white/60 hover:bg-white/[0.06] hover:text-white"

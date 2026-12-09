@@ -97,7 +97,7 @@ export default function F1SectionNav() {
             href={`#${section.id}`}
             onClick={(event) => jump(event, section)}
             aria-current={current ? "location" : undefined}
-            className={`shrink-0 rounded-md px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white max-sm:px-2.5 max-[360px]:px-1.5 ${
+            className={`shrink-0 rounded-md px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white max-sm:px-2 max-sm:text-[10px] max-sm:tracking-[0.1em] ${
               current
                 ? "bg-[#e10600]/15 text-white ring-1 ring-inset ring-[#e10600]/35"
                 : "text-white/60 hover:bg-white/[0.06] hover:text-white"

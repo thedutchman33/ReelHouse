@@ -85,5 +85,9 @@ export function headersFile(): string {
     "/fonts/*",
     "  Cache-Control: public, max-age=31536000",
     "",
+    // The worker script must be revalidated so a new deploy can replace it.
+    "/sw.js",
+    "  Cache-Control: no-cache",
+    "",
   ].join("\n");
 }
