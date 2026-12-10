@@ -100,14 +100,14 @@ const ROUTE_PREVIEWS: Record<string, RoutePreview> = {
     image: "https://reelhouse.me/og-revibe.jpg",
     imageAlt: "ReVibe — no ads, no clutter, just your music",
   },
-  // Doomsday — the live clock and the numbered Marvel watch order.
+  // Doomsday — the countdown and the numbered Marvel watch order.
   "/doomsday": {
     title: "Prepare for Doomsday | REELHOUSE",
     description:
-      "The live Doomsday Clock and the complete Marvel watch order — 17 films and shows to finish before Doomsday.",
+      "The countdown to Doomsday and the complete Marvel watch order — 17 films and shows to finish before Doomsday.",
     url: "https://reelhouse.me/doomsday",
-    image: "https://reelhouse.me/og-doomsday.jpg",
-    imageAlt: "Doomsday — the live clock and the complete watch order",
+    image: "https://reelhouse.me/og-doomsday.jpg?v=2",
+    imageAlt: "Doomsday — the countdown and the complete watch order",
   },
 };
 

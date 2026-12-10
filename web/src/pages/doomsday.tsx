@@ -1,21 +1,25 @@
 // ---------------------------------------------------------------------------
 // Doomsday route (/doomsday).
 //
-// The live Doomsday Clock stream is the whole hero: edge to edge, 16:9, with
-// the player chrome hidden. The Marvel catch-up list the home page shows in
-// "Prepare for Doomsday" sits beneath it, from the same API row, so the cards
-// and their order match the shelf.
+// The hero uses the same artwork, countdown and "DOOMSDAY IS COMING"
+// typography as the floating promo on the home page — no live video. The
+// Marvel catch-up list the home page shows in "Prepare for Doomsday" sits
+// beneath it, from the same API row, so the cards and their order match the
+// shelf.
 // ---------------------------------------------------------------------------
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import MediaCard from "@/components/media/MediaCard";
 import type { MediaRow as RowType } from "@/types";
 import { useApi } from "../lib/api";
 import { usePageTitle } from "../lib/page-title";
+import {
+  DoomsdayClock,
+  DoomsdayTitle,
+  useDoomsdayCountdown,
+} from "../components/doomsday/DoomsdayClock";
 import bgDesktop from "../assets/doomsday/desktop.webp?url";
 import bgTablet from "../assets/doomsday/tablet.webp?url";
 import bgPhone from "../assets/doomsday/phone.webp?url";
-
-const CLOCK_VIDEO_KEY = "f17J3AXVK5w";
 
 function ShareIcon() {
   return (
@@ -55,32 +59,6 @@ function CheckIcon() {
   );
 }
 
-function SpeakerIcon({ muted }: { muted: boolean }) {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M11 5 6 9H3v6h3l5 4z" />
-      {muted ? (
-        <path d="m16 9 5 6M21 9l-5 6" />
-      ) : (
-        <>
-          <path d="M15.5 8.5a5 5 0 0 1 0 7" />
-          <path d="M18.5 6a9 9 0 0 1 0 12" />
-        </>
-      )}
-    </svg>
-  );
-}
-
 export function DoomsdayPage() {
   usePageTitle("Prepare for Doomsday | REELHOUSE");
   // The shared footer normally sits in its own dark panel. This page runs the
@@ -92,20 +70,9 @@ export function DoomsdayPage() {
   // rev=2: the list gained VisionQuest, and the old URL's JSON sits in browser
   // caches for six hours. A new URL is a fresh cache key in both layers.
   const { data } = useApi<RowType>("/api/home/rows/doomsday?rev=2");
-
-  // The clock stream carries its own audio. Chrome refuses an unmuted autoplay
-  // without a page gesture (YouTube would then paint its play logo over the
-  // hero), so the player starts muted and the pill below is the gesture that
-  // turns sound on. The player reports mute state through infoDelivery.
-  const player = useRef<HTMLIFrameElement | null>(null);
-  const [muted, setMuted] = useState(true);
-  // YouTube paints its title card and pause glyph over a fresh embed until its
-  // startup animation finishes (~3.5-4.5s at hero size). A neutral "connecting"
-  // state covers exactly that window, then fades to the live picture.
-  const [playerRevealed, setPlayerRevealed] = useState(false);
-  const revealTimer = useRef<number | undefined>(undefined);
-
-  useEffect(() => () => window.clearTimeout(revealTimer.current), []);
+  // The hero and the floating card share the same four-column clock:
+  // days, hours, minutes, seconds.
+  const { units, spoken } = useDoomsdayCountdown();
 
   const [shared, setShared] = useState(false);
   useEffect(() => {
@@ -113,27 +80,6 @@ export function DoomsdayPage() {
     const timer = window.setTimeout(() => setShared(false), 2200);
     return () => window.clearTimeout(timer);
   }, [shared]);
-
-  useEffect(() => {
-    const onPlayerMessage = (event: MessageEvent) => {
-      if (!/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(event.origin)) return;
-      try {
-        const payload = JSON.parse(event.data);
-        if (typeof payload?.info?.muted === "boolean") setMuted(payload.info.muted);
-      } catch {
-        // Other postMessage traffic from the player is not JSON; ignore it.
-      }
-    };
-    window.addEventListener("message", onPlayerMessage);
-    return () => window.removeEventListener("message", onPlayerMessage);
-  }, []);
-
-  const sendPlayerCommand = (func: string) => {
-    player.current?.contentWindow?.postMessage(
-      JSON.stringify({ event: "command", func, args: [] }),
-      "*"
-    );
-  };
 
   /** Copies the page URL; pasting it anywhere unfurls the Open Graph card
    *  (title, description and artwork) that the Worker serves for this route. */
@@ -162,16 +108,6 @@ export function DoomsdayPage() {
     setShared(copied);
   };
 
-  const toggleSound = () => {
-    if (muted) {
-      sendPlayerCommand("unMute");
-      sendPlayerCommand("playVideo");
-    } else {
-      sendPlayerCommand("mute");
-    }
-    setMuted(!muted);
-  };
-
   return (
     <div className="red-accent relative isolate min-h-[100dvh] overflow-hidden">
       {/* Art-directed page backdrop. Vite fingerprints these into /assets/*,
@@ -185,55 +121,27 @@ export function DoomsdayPage() {
         <div className="absolute inset-0 bg-[radial-gradient(900px_520px_at_50%_0%,rgba(225,29,42,0.14),transparent_70%)]" />
       </div>
 
-      {/* Hero. A rounded 16:9 card at every width, sized so the whole frame
-          stays visible and the watch-order heading still peeks below it. */}
-      <section aria-label="Doomsday clock — live" className="doomsday-hero">
-        <div className="relative h-full w-full">
-          <iframe
-            ref={player}
-            src={`https://www.youtube-nocookie.com/embed/${CLOCK_VIDEO_KEY}?autoplay=1&mute=1&controls=0&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1`}
-            title="Doomsday Clock — live"
-            className="pointer-events-none absolute inset-0 h-full w-full"
-            allow="autoplay; encrypted-media; picture-in-picture"
-            referrerPolicy="strict-origin-when-cross-origin"
-            onLoad={() => {
-              const frame = player.current?.contentWindow;
-              frame?.postMessage(
-                JSON.stringify({ event: "listening", id: "doomsday-clock" }),
-                "*"
-              );
-              // Keep a muted autoplay from parking in the paused state, whose
-              // chrome includes the title card and the video suggestions.
-              window.setTimeout(() => {
-                frame?.postMessage(
-                  JSON.stringify({ event: "command", func: "playVideo", args: [] }),
-                  "*"
-                );
-              }, 400);
-              revealTimer.current = window.setTimeout(() => setPlayerRevealed(true), 4000);
-            }}
-          />
-          {/* Neutral startup state — deliberately not the artwork, so it can't
-              be mistaken for a thumbnail of the live picture. */}
-          <div
-            aria-hidden="true"
-            className={`absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#050706] transition-opacity duration-700 ${
-              playerRevealed ? "pointer-events-none opacity-0" : "opacity-100"
-            }`}
-          >
-            <div className="absolute inset-0 bg-[radial-gradient(70%_60%_at_50%_45%,rgba(123,214,74,0.08),transparent_72%)]" />
-            <span className="relative h-7 w-7 animate-spin rounded-full border-2 border-white/10 border-t-[#7bd64a] motion-reduce:animate-none" />
-            <span className="relative text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
-              Connecting to the live clock
-            </span>
+      {/* Hero. The promo card's artwork at 16:9, with the same title and clock
+          at hero scale. The hero is the size container the clock's cqw sizes
+          are measured against. */}
+      <section aria-label="Doomsday countdown" className="doomsday-hero">
+        <img
+          src="/doom-promo.webp"
+          alt=""
+          width={2400}
+          height={1350}
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/5"
+        />
+        <div className="absolute inset-x-0 bottom-[23%] flex flex-col items-center px-2 text-center sm:px-4">
+          <DoomsdayTitle variant="hero" />
+          <div className="mt-[max(4px,0.75cqw)]">
+            <DoomsdayClock variant="hero" units={units} spoken={spoken} />
           </div>
-          {/* YouTube's persistent watermark and share glyph sit in the bottom
-              strip even with controls=0; this vignette dissolves them into the
-              dark base of the frame. */}
-          <div aria-hidden="true" className="doomsday-player-shade" />
-          {/* Swallows hover/tap so the player never paints its pause and
-              "More videos" overlays over the hero. */}
-          <span aria-hidden="true" className="absolute inset-0" />
         </div>
       </section>
 
@@ -244,16 +152,6 @@ export function DoomsdayPage() {
               The complete watch order
             </h2>
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={toggleSound}
-                aria-label={muted ? "Unmute the live stream" : "Mute the live stream"}
-                aria-pressed={!muted}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-text/80 transition hover:border-white/30 hover:text-text"
-              >
-                <SpeakerIcon muted={muted} />
-                {muted ? "Sound off" : "Sound on"}
-              </button>
               <button
                 type="button"
                 onClick={sharePage}

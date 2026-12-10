@@ -85,6 +85,12 @@ export function headersFile(): string {
     "/fonts/*",
     "  Cache-Control: public, max-age=31536000",
     "",
+    // Doomsday promo and page hero artwork (one shared file). It is static
+    // art, so it is cached forever; replacing it requires a new filename or
+    // versioned URL, because browsers will not revalidate this response.
+    "/doom-promo.webp",
+    "  Cache-Control: public, max-age=31536000, immutable",
+    "",
     // The worker script must be revalidated so a new deploy can replace it.
     "/sw.js",
     "  Cache-Control: no-cache",
