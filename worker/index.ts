@@ -4,9 +4,10 @@
 // Responsibilities, in order:
 //   1. Make the deployment's vars/secrets visible as `process.env` (the shared
 //      data modules read them exactly as they did on Node).
-//   2. Route /api/* to the catalog endpoints or to a ported Next.js handler.
-//   3. Apply the same security headers next.config.mjs set.
-//   4. Hand everything else to the static-assets layer, which serves the SPA
+//   2. Refuse restricted titles (DMCA registry) before anything else runs.
+//   3. Route /api/* to the catalog endpoints or to a ported Next.js handler.
+//   4. Apply the same security headers next.config.mjs set.
+//   5. Hand everything else to the static-assets layer, which serves the SPA
 //      build and falls back to index.html for client routes.
 //
 // What this Worker deliberately does NOT do: render HTML, hold user data in
@@ -33,6 +34,7 @@ import {
 import { livePlan, ottCatalog, ottIndex } from "./api/ott";
 import { h2h, player, roster, teamH2H } from "./api/cricket-stats";
 
+import { restrictedContentResponse } from "@/lib/content-restrictions";
 import { cachedResponse, json } from "./lib/cache";
 import { SECURITY_HEADERS } from "./lib/headers";
 import { drainSetCookies, runWithRequest } from "./shims/next-headers";
@@ -326,6 +328,13 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     exposeEnv(env);
     const url = new URL(request.url);
+
+    // Restricted-content gate. Runs before rate limiting, API routing and the
+    // static-asset fallback, so a restricted title can neither boot the SPA nor
+    // reach a title-specific API. The response is a generic 410 with no
+    // complaint details (see src/lib/content-restrictions.ts).
+    const restricted = restrictedContentResponse(url);
+    if (restricted) return secure(restricted);
 
     if (url.pathname.startsWith("/api/")) {
       const limited = await rateLimited(request, env, url);

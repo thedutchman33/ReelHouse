@@ -12,6 +12,7 @@ import {
   sortTrailersNewest,
 } from "@/lib/trailers";
 import { mediaId } from "@/lib/utils";
+import { isRestrictedMedia } from "@/lib/content-restrictions";
 import { HOME_ROW_KEYS, HOME_ROW_TITLES, type HomeRowKey } from "@/lib/home-rows";
 import type {
   Episode,
@@ -1391,6 +1392,11 @@ export async function getMediaDetail(
   type: MediaType,
   tmdbId: number
 ): Promise<Media | null> {
+  // A restricted title has no detail payload, regardless of the caller. The
+  // Worker refuses its page/API first; this keeps a direct server-side call
+  // from resolving metadata behind that gate.
+  if (isRestrictedMedia(type, tmdbId)) return null;
+
   // Anime is AniList-backed: the id IS an AniList id and the payload (single
   // "Episodes" season of numbered stubs, AniList recommendations) comes from
   // the GraphQL API. No TMDB fallback exists for anime ids. The one TMDB

@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { MediaType, PlaybackServer, SubtitleTrack, VideoSource } from "@/types";
+import { isRestrictedMedia } from "@/lib/content-restrictions";
 import { buildBuiltInCandidate } from "./playback/builtin";
 import { orderProviders } from "./playback/manager";
 import {
@@ -141,6 +142,10 @@ export async function getPlaybackServers(
   season?: number,
   episode?: number
 ): Promise<PlaybackServer[]> {
+  // A restricted title resolves no servers — so neither the built-in surface
+  // nor /api/playback can produce a playback URL for it.
+  if (isRestrictedMedia(type, tmdbId)) return [];
+
   // F1 and cricket are live/embed-only: they have their own server plans
   // (src/lib/f1-playback.ts, src/lib/cricket-playback.ts) and must never fall
   // back to the bundled sample clips.
@@ -270,6 +275,10 @@ export async function getPlaybackPlan(
   episode?: number,
   opts?: PlaybackPlanOptions
 ): Promise<PlaybackPlan> {
+  // No plan at all for a restricted title: an empty result cannot leak a
+  // provider descriptor or an embed template that would resolve its playback.
+  if (isRestrictedMedia(type, tmdbId)) return { providers: [], candidates: [] };
+
   const servers = await getPlaybackServers(type, tmdbId, season, episode);
 
   const providers: ProviderDescriptor[] = [];
