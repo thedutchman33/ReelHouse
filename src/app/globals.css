@@ -968,11 +968,10 @@ html[data-rh-effects="reduced"] .rh-glass::after {
   }
 }
 
-/* Portrait touch tablets have room for two insight cards per row, but not
-   three: keep Vibe Chart and Moctale Meter side by side and give Top Reviews
-   the full width. Auto height lets the Vibe legend and all reviews show
-   instead of being clipped by the desktop equal-height cards, and the meter
-   legend uses its stacked form so its five labels do not collide. */
+/* Portrait touch tablets have room for both insight cards side by side. Auto
+   height lets the Vibe legend and the meter legend show instead of being
+   clipped by the desktop equal-height cards, and the meter legend uses its
+   stacked form so its five labels do not collide. */
 @media (min-width: 768px) and (max-width: 1279.98px) and (orientation: portrait) and (pointer: coarse) {
   .moctale-insights-grid.moctale-insights-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -980,9 +979,6 @@ html[data-rh-effects="reduced"] .rh-glass::after {
   }
   .moctale-insights-grid > article {
     height: auto;
-  }
-  .moctale-has-vibes > .moctale-reviews {
-    grid-column: 1 / -1;
   }
   .moctale-meter-row.moctale-meter-row {
     display: none;

@@ -7,19 +7,12 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import type {
-  MoctaleMeterBucket,
-  MoctaleReview,
-  MoctaleSnapshot,
-} from "@/lib/moctale";
+import type { MoctaleMeterBucket, MoctaleSnapshot } from "@/lib/moctale";
 
 type MoctaleInsightsProps = {
   snapshot?: MoctaleSnapshot | null;
   surface?: "detail" | "watch";
 };
-
-const CARD_CLASS =
-  "flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#252833] bg-[#0D0E12] p-4 sm:p-5";
 
 // Moctale's own chart palette fallbacks (used only when a genre slice has no
 // colour of its own).
@@ -42,10 +35,6 @@ const METER_PAD_ANGLE = 2;
 function percentLabel(percent: number): string {
   if (percent < 1 && percent > 0) return "<1%";
   return `${Math.round(percent)}%`;
-}
-
-function reviewInitial(name: string): string {
-  return name.trim().charAt(0).toUpperCase() || "?";
 }
 
 function vibePercentLabel(percent: number): string {
@@ -533,178 +522,6 @@ function MeterGauge({
   );
 }
 
-function ReviewRow({
-  review,
-  expanded,
-  onToggle,
-}: {
-  review: MoctaleReview;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
-  const [avatarLoaded, setAvatarLoaded] = useState(false);
-  const [avatarFailed, setAvatarFailed] = useState(false);
-  const [canExpand, setCanExpand] = useState(false);
-  const textRef = useRef<HTMLParagraphElement>(null);
-
-  useEffect(() => {
-    const text = textRef.current;
-    if (!text || expanded) return;
-
-    // line-clamp hides the rest of the copy, so compare the full content
-    // height with the clamped height before offering an expansion control.
-    const measure = () => {
-      setCanExpand(text.scrollHeight > text.clientHeight + 1);
-    };
-    measure();
-
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(text);
-    return () => observer.disconnect();
-  }, [expanded, review.text]);
-
-  return (
-    <li className="border-b border-white/[0.06] py-3.5 last:border-b-0 last:pb-0">
-      <div className="flex items-start gap-3">
-        <span
-          className="relative mt-0.5 grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-white/10 text-[11px] font-semibold text-white/70"
-          style={{ backgroundColor: `${review.verdictColor}22` }}
-        >
-          {reviewInitial(review.name)}
-          {review.avatarUrl && !avatarFailed ? (
-            // Moctale serves avatars from its own public media origin. Keep the
-            // initial visible until the image actually loads (and on failure).
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              alt=""
-              className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${
-                avatarLoaded ? "opacity-100" : "opacity-0"
-              }`}
-              loading="lazy"
-              onError={() => setAvatarFailed(true)}
-              onLoad={() => setAvatarLoaded(true)}
-              src={review.avatarUrl}
-            />
-          ) : null}
-        </span>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-[13px] font-semibold text-[#E2E2E2]">
-                {review.name}
-              </p>
-              <p className="mt-0.5 truncate text-[10px] text-[#8A8A93]">
-                @{review.username}
-                {review.age ? ` · ${review.age}` : ""}
-              </p>
-            </div>
-            <span
-              className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold text-black"
-              style={{ backgroundColor: review.verdictColor }}
-            >
-              {review.verdict}
-            </span>
-          </div>
-
-          <p
-            ref={textRef}
-            className={`mt-2 text-[12px] leading-[1.6] text-[#CCCCCC] ${
-              expanded ? "" : "line-clamp-4"
-            }`}
-          >
-            {review.text}
-          </p>
-
-          {canExpand ? (
-            <button
-              type="button"
-              aria-expanded={expanded}
-              className="mt-1.5 text-[11px] font-semibold text-[#C6C6C6] underline decoration-white/20 underline-offset-2 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
-              onClick={onToggle}
-            >
-              {expanded ? "Show less" : "View more"}
-            </button>
-          ) : null}
-
-          <div className="mt-2 flex items-center gap-3 text-[10.5px] text-white/40">
-            <span className="inline-flex items-center gap-1">
-              <span aria-hidden="true" className="text-[11px] text-[#fe647e]">
-                ♥
-              </span>
-              {review.likes} Likes
-            </span>
-          </div>
-        </div>
-      </div>
-    </li>
-  );
-}
-
-function EmptyReviews() {
-  return (
-    <article className={`${CARD_CLASS} moctale-reviews lg:h-[var(--moctale-card-height)]`}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-white">
-          Top Reviews
-        </h2>
-      </div>
-      <div className="flex flex-1 flex-col justify-center py-4">
-        <p className="text-[12px] font-semibold text-white/85">
-          No community reviews yet
-        </p>
-        <p className="mt-1 text-[11px] leading-relaxed text-white/45">
-          Reviews will appear here as soon as Moctale shares them for this
-          title.
-        </p>
-      </div>
-    </article>
-  );
-}
-
-function TopReviews({ snapshot }: { snapshot: MoctaleSnapshot }) {
-  const [expandedIds, setExpandedIds] = useState<string[]>([]);
-  const anyExpanded = expandedIds.length > 0;
-
-  const toggleExpanded = (id: string) => {
-    setExpandedIds((current) =>
-      current.includes(id)
-        ? current.filter((value) => value !== id)
-        : [...current, id]
-    );
-  };
-
-  return (
-    <article
-      className={`${CARD_CLASS} moctale-reviews ${
-        anyExpanded ? "" : "lg:h-[var(--moctale-card-height)]"
-      }`}
-    >
-      <div className="flex shrink-0 items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-white">
-            Top Reviews
-          </h2>
-          <p className="mt-0.5 text-[10px] text-white/35">Most liked on Moctale</p>
-        </div>
-      </div>
-
-      <ul className="mt-3 min-h-0 flex-1 lg:overflow-y-auto">
-        {snapshot.reviews.map((review) => (
-          <ReviewRow
-            key={review.id}
-            review={review}
-            expanded={expandedIds.includes(review.id)}
-            onToggle={() => toggleExpanded(review.id)}
-          />
-        ))}
-      </ul>
-
-    </article>
-  );
-}
-
 export default function MoctaleInsights({
   snapshot,
   surface = "detail",
@@ -738,7 +555,6 @@ export default function MoctaleInsights({
   if (!snapshot || snapshot.meter.totalVotes <= 0) return null;
 
   const hasVibes = snapshot.vibes.length > 0;
-  const hasReviews = snapshot.reviews.length > 0;
   const wrapperClass = surface === "detail" ? "detail-rh py-6" : "mt-3 w-full";
 
   return (
@@ -752,8 +568,8 @@ export default function MoctaleInsights({
           hasVibes ? "moctale-has-vibes " : ""
         }${
           hasVibes
-            ? "lg:grid-cols-[minmax(260px,0.9fr)_minmax(0,1.25fr)_minmax(0,1.6fr)]"
-            : "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)]"
+            ? "lg:grid-cols-[minmax(260px,0.9fr)_minmax(0,1.25fr)]"
+            : "lg:grid-cols-1"
         }`}
         style={
           meterHeight
@@ -778,8 +594,6 @@ export default function MoctaleInsights({
             totalVotes={snapshot.meter.totalVotes}
           />
         </article>
-
-        {hasReviews ? <TopReviews snapshot={snapshot} /> : <EmptyReviews />}
       </div>
 
       <p className="mt-2 text-right text-[10px] text-white/30">

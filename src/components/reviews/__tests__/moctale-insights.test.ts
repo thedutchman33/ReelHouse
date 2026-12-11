@@ -113,20 +113,19 @@ describe("MoctaleInsights", () => {
     container.remove();
   });
 
-  it("renders the real three-card layout and the top-liked reviews", () => {
+  it("renders the Vibe Chart and Moctale Meter without the reviews card", () => {
     act(() => {
       root.render(createElement(MoctaleInsights, { snapshot: SNAPSHOT }));
     });
 
     expect(container.textContent).toContain("Vibe Chart");
     expect(container.textContent).toContain("Moctale Meter");
-    expect(container.textContent).toContain("Top Reviews");
-    expect(container.textContent).toContain("Aarav Sharma");
-    expect(container.textContent).toContain("Priya Patel");
-    expect(container.textContent).toContain("Rohan Mehta");
     expect(container.textContent).toContain("19423/32479 Votes");
+    expect(container.textContent).not.toContain("Top Reviews");
+    expect(container.textContent).not.toContain("Aarav Sharma");
     expect(container.textContent).not.toContain("Find Similar Vibes");
     expect(container.textContent).not.toContain("Read reviews on Moctale");
+    expect(container.querySelector("li")).toBeNull();
   });
 
   it("shows the hovered vibe in the donut centre, then the hovered meter vote", async () => {
@@ -201,80 +200,7 @@ describe("MoctaleInsights", () => {
     expect(centre?.className).not.toContain("opacity-0");
   });
 
-  it("expands a review that the four-line clamp cuts off", () => {
-    const originalResizeObserver = globalThis.ResizeObserver;
-
-    class FakeResizeObserver {
-      private readonly callback: ResizeObserverCallback;
-
-      constructor(callback: ResizeObserverCallback) {
-        this.callback = callback;
-      }
-
-      observe(element: Element) {
-        // jsdom has no layout; give the review body a clamped height so the
-        // component's overflow measurement can be exercised here.
-        Object.defineProperty(element, "scrollHeight", {
-          configurable: true,
-          value: 160,
-        });
-        Object.defineProperty(element, "clientHeight", {
-          configurable: true,
-          value: 76,
-        });
-        this.callback([], this as unknown as ResizeObserver);
-      }
-
-      disconnect() {}
-    }
-
-    globalThis.ResizeObserver =
-      FakeResizeObserver as unknown as typeof ResizeObserver;
-
-    try {
-      const longReview = {
-        ...SNAPSHOT.reviews[0]!,
-        text: "A long review that is cut off by the clamp. ".repeat(12),
-      };
-
-      act(() => {
-        root.render(
-          createElement(MoctaleInsights, {
-            snapshot: { ...SNAPSHOT, reviews: [longReview] },
-          })
-        );
-      });
-
-      const viewMore = Array.from(
-        container.querySelectorAll<HTMLButtonElement>("button")
-      ).find((button) => button.textContent === "View more");
-      expect(viewMore).toBeTruthy();
-      expect(viewMore?.getAttribute("aria-expanded")).toBe("false");
-      expect(container.querySelector("p.line-clamp-4")?.textContent).toContain(
-        longReview.text
-      );
-
-      act(() => {
-        viewMore?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      });
-
-      const showLess = Array.from(
-        container.querySelectorAll<HTMLButtonElement>("button")
-      ).find((button) => button.textContent === "Show less");
-      expect(showLess).toBeTruthy();
-      expect(showLess?.getAttribute("aria-expanded")).toBe("true");
-      expect(container.querySelector("p.line-clamp-4")).toBeNull();
-    } finally {
-      if (originalResizeObserver) {
-        globalThis.ResizeObserver = originalResizeObserver;
-      } else {
-        delete (globalThis as { ResizeObserver?: typeof ResizeObserver })
-          .ResizeObserver;
-      }
-    }
-  });
-
-  it("renders the meter and reviews without a vibe chart when genres are absent", () => {
+  it("renders the meter without a vibe chart when genres are absent", () => {
     act(() => {
       root.render(
         createElement(MoctaleInsights, {
@@ -284,13 +210,12 @@ describe("MoctaleInsights", () => {
     });
 
     expect(container.textContent).toContain("Moctale Meter");
-    expect(container.textContent).toContain("Top Reviews");
     expect(container.textContent).not.toContain("Vibe Chart");
-    expect(container.textContent).toContain("Aarav Sharma");
+    expect(container.textContent).not.toContain("Top Reviews");
     expect(container.textContent).toContain("19423/32479 Votes");
   });
 
-  it("never shows Moctale's demo list or a members-only redirect", () => {
+  it("never renders reviews, a demo list or a members-only redirect", () => {
     act(() => {
       root.render(
         createElement(MoctaleInsights, {
@@ -299,8 +224,9 @@ describe("MoctaleInsights", () => {
       );
     });
 
-    expect(container.textContent).toContain("Top Reviews");
-    expect(container.textContent).toContain("No community reviews yet");
+    expect(container.textContent).toContain("Moctale Meter");
+    expect(container.textContent).not.toContain("Top Reviews");
+    expect(container.textContent).not.toContain("No community reviews yet");
     expect(container.textContent).not.toContain("Read reviews on Moctale");
     expect(container.textContent).not.toContain("Aarav Sharma");
     expect(container.querySelector("li")).toBeNull();
