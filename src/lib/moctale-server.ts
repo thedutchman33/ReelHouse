@@ -16,9 +16,15 @@ import {
   type MoctaleReview,
 } from "./moctale";
 
-const CACHE_TTL_MS = 60 * 60 * 1000;
-/** Same hour, expressed for Next's fetch data cache (seconds). */
-const CACHE_TTL_S = CACHE_TTL_MS / 1000;
+/**
+ * A title's Moctale page is a fixed record of community votes, and a cold
+ * scrape costs 0.8–1.1 s. Keep a parsed snapshot for a year — the longest TTL
+ * HTTP and the edge cache accept — so a title is scraped once rather than once
+ * an hour. Exported so the snapshot route declares the same window.
+ */
+export const MOCTALE_SNAPSHOT_CACHE_S = 365 * 24 * 60 * 60;
+const CACHE_TTL_MS = MOCTALE_SNAPSHOT_CACHE_S * 1000;
+/** A failed scrape is retried soon: a block or challenge is not a verdict. */
 const FAILURE_TTL_MS = 5 * 60 * 1000;
 const REVIEW_CACHE_TTL_MS = 60 * 60 * 1000;
 const REVIEW_FAILURE_TTL_MS = 5 * 60 * 1000;
