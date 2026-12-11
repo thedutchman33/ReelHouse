@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 import type { Gender } from "@/lib/cricket/types";
 import { cachedJson, json } from "../lib/cache";
+import { CACHE_POLICY } from "../lib/cache-policy";
 import { getPlayer, getPlayerH2H, getRoster, getTeamH2H } from "../lib/cricket-store";
 
 interface AssetEnv {
@@ -19,12 +20,12 @@ const INDEX_PATTERN = /^\d{1,6}$/;
 export function roster(request: Request, ctx: ExecutionContext, env: AssetEnv): Promise<Response> {
   const gender: Gender =
     new URL(request.url).searchParams.get("gender") === "women" ? "women" : "men";
-  return cachedJson(request, ctx, { ttl: 3600, stale: 86400 }, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.stats, async () => {
     const data = await getRoster(env, gender);
     if (!data || data.teams.length === 0) {
       return json({ error: "roster_unavailable", gender }, { status: 502 });
     }
-    return json(data, { ttl: 3600, stale: 86400 });
+    return json(data, CACHE_POLICY.stats);
   });
 }
 
@@ -34,10 +35,10 @@ export function player(request: Request, ctx: ExecutionContext, env: AssetEnv): 
   if (!value || !INDEX_PATTERN.test(value)) {
     return Promise.resolve(json({ error: "bad_player" }, { status: 400 }));
   }
-  return cachedJson(request, ctx, { ttl: 3600, stale: 86400 }, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.stats, async () => {
     const data = await getPlayer(env, Number(value));
     if (!data) return json({ error: "unknown_player" }, { status: 404 });
-    return json({ player: data }, { ttl: 3600, stale: 86400 });
+    return json({ player: data }, CACHE_POLICY.stats);
   });
 }
 
@@ -54,10 +55,10 @@ export function h2h(request: Request, ctx: ExecutionContext, env: AssetEnv): Pro
   if (batter === bowler) {
     return Promise.resolve(json({ error: "same_player" }, { status: 400 }));
   }
-  return cachedJson(request, ctx, { ttl: 3600, stale: 86400 }, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.stats, async () => {
     const data = await getPlayerH2H(env, batter, bowler);
     if (!data) return json({ error: "unknown_player" }, { status: 404 });
-    return json(data, { ttl: 3600, stale: 86400 });
+    return json(data, CACHE_POLICY.stats);
   });
 }
 
@@ -73,12 +74,12 @@ export function teamH2H(
   if (!a || !b || a === b) {
     return Promise.resolve(json({ error: "bad_teams" }, { status: 400 }));
   }
-  return cachedJson(request, ctx, { ttl: 3600, stale: 86400 }, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.stats, async () => {
     const data = await getTeamH2H(env, a, b);
     // The original handler validated both names against the active team list.
     if (data.teams.length < 2) {
       return json({ error: "bad_teams" }, { status: 400 });
     }
-    return json(data, { ttl: 3600, stale: 86400 });
+    return json(data, CACHE_POLICY.stats);
   });
 }

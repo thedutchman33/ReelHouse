@@ -31,6 +31,11 @@
   // Cache API: moving execution next to Supabase would move it away from both
   // the cache entry and the visitor, and would fragment the hit rate.
 
+  // Caching has three layers: this Worker's Cache API (worker/lib/cache.ts),
+  // the Cloudflare edge cache for /api/* configured in the dashboard, and the
+  // browser. The dashboard rule is the only part not captured by this file;
+  // worker/CACHING.md records the settings it must have and the purge
+  // procedure. Keep the two in sync.
   "assets": {
     "directory": "./web-dist",
     "binding": "ASSETS",

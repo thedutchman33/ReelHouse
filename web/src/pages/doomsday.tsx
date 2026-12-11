@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import MediaCard from "@/components/media/MediaCard";
 import type { MediaRow as RowType } from "@/types";
+import { homeRowPath } from "@/lib/home-rows";
 import { useApi } from "../lib/api";
 import { usePageTitle } from "../lib/page-title";
 import {
@@ -69,7 +70,7 @@ export function DoomsdayPage() {
   }, []);
   // rev=2: the list gained VisionQuest, and the old URL's JSON sits in browser
   // caches for six hours. A new URL is a fresh cache key in both layers.
-  const { data } = useApi<RowType>("/api/home/rows/doomsday?rev=2");
+  const { data } = useApi<RowType>(homeRowPath("doomsday"));
   // The hero and the floating card share the same four-column clock:
   // days, hours, minutes, seconds.
   const { units, spoken } = useDoomsdayCountdown();

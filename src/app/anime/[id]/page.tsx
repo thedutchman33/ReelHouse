@@ -11,8 +11,8 @@ import { anilistTrending } from "@/lib/anilist";
 // context holds end to end.
 
 // ISR: AniList detail (artwork, streaming-episode thumbnails, recs) refreshes
-// hourly; the page serves from the CDN edge like movie/tv detail.
-export const revalidate = 3600;
+// every six hours; the page serves from the CDN edge like movie/tv detail.
+export const revalidate = 21600;
 
 // Required for the revalidate above to do anything (see movie/[id]/page.tsx).
 // Anime ids are AniList ids; trending is the closest equivalent of TMDB's

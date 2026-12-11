@@ -20,20 +20,21 @@ import { getMediaDetail } from "@/lib/tmdb";
 import { getPlaybackPlan } from "@/lib/providers";
 import type { MediaType } from "@/types";
 import { cachedJson, json } from "../lib/cache";
+import { CACHE_POLICY } from "../lib/cache-policy";
 
 /** GET /api/games */
 export function games(request: Request, ctx: ExecutionContext): Promise<Response> {
-  return cachedJson(request, ctx, { ttl: 1800, stale: 86400 }, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.daily, async () => {
     const feed = await getBrowserGames();
-    return json(feed, { ttl: 1800, stale: 86400 });
+    return json(feed, CACHE_POLICY.daily);
   });
 }
 
 /** GET /api/release-week — the count badge on My List. */
 export function releaseWeek(request: Request, ctx: ExecutionContext): Promise<Response> {
-  return cachedJson(request, ctx, { ttl: 1800, stale: 86400 }, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.daily, async () => {
     const weekCount = await getReleaseWeekCount();
-    return json({ weekCount }, { ttl: 1800, stale: 86400 });
+    return json({ weekCount }, CACHE_POLICY.daily);
   });
 }
 
@@ -41,9 +42,9 @@ export function releaseWeek(request: Request, ctx: ExecutionContext): Promise<Re
 export function releaseCalendar(request: Request, ctx: ExecutionContext): Promise<Response> {
   const offset = parseMonthOffset(new URL(request.url).searchParams.get("m"));
   const month = monthForOffset(offset);
-  return cachedJson(request, ctx, { ttl: 10800, stale: 86400 }, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.catalogue, async () => {
     const data = await getReleaseCalendarBase(month);
-    return json(data, { ttl: 10800, stale: 86400 });
+    return json(data, CACHE_POLICY.catalogue);
   });
 }
 
@@ -65,9 +66,9 @@ export function releaseCalendarEpisodes(
     return Promise.resolve(json({ error: "bad_request" }, { status: 400 }));
   }
   const month = monthForOffset(offset);
-  return cachedJson(request, ctx, { ttl: 10800, stale: 86400 }, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.catalogue, async () => {
     const data = await getReleaseCalendarEpisodes(month, part - 1);
-    return json(data, { ttl: 10800, stale: 86400 });
+    return json(data, CACHE_POLICY.catalogue);
   });
 }
 
@@ -85,7 +86,7 @@ export async function watchPlan(request: Request, ctx: ExecutionContext): Promis
   if (!type || !["movie", "tv", "anime"].includes(type) || !Number.isFinite(id)) {
     return json({ error: "bad_request" }, { status: 400 });
   }
-  return cachedJson(request, ctx, { ttl: 600, stale: 3600 }, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.playback, async () => {
     const media = await getMediaDetail(type, id);
     if (!media) return json({ error: "not_found" }, { status: 404 });
 
@@ -107,6 +108,6 @@ export async function watchPlan(request: Request, ctx: ExecutionContext): Promis
           ? playingSeason?.resolvedTmdbId ?? media.resolvedTmdbId
           : media.resolvedTmdbId) ?? null,
     });
-    return json(plan, { ttl: 600, stale: 3600 });
+    return json(plan, CACHE_POLICY.playback);
   });
 }

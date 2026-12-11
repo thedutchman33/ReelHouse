@@ -20,12 +20,18 @@ import {
 import { getCricketPlaybackPlan } from "@/lib/cricket-playback";
 import { getF1PlaybackPlan, getF1PreconnectOrigin } from "@/lib/f1-playback";
 import { cachedJson, json } from "../lib/cache";
+import { CACHE_POLICY } from "../lib/cache-policy";
 
-/** GET /api/ott — the wordmark-backed provider directory. */
+/**
+ * GET /api/ott — the wordmark-backed provider directory.
+ *
+ * The browse pages read this list before they can filter, so it is cached for
+ * six hours with the rest of their data.
+ */
 export function ottIndex(request: Request, ctx: ExecutionContext): Promise<Response> {
-  return cachedJson(request, ctx, { ttl: 3600, stale: 86400 }, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.catalogue, async () => {
     const all = await getWatchProviders("US");
-    return json({ providers: featuredProviders(all) }, { ttl: 3600, stale: 86400 });
+    return json({ providers: featuredProviders(all) }, CACHE_POLICY.catalogue);
   });
 }
 
@@ -50,7 +56,7 @@ export async function ottCatalog(
   const page = Math.max(1, Math.floor(Number(url.searchParams.get("page")) || 1));
   const q = (url.searchParams.get("q") ?? "").trim();
 
-  return cachedJson(request, ctx, { ttl: 3600, stale: 86400 }, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.catalogue, async () => {
     const [provider, items, allProviders] = await Promise.all([
       getProviderName(providerId),
       getProviderTitles(providerId, page, "US", q || undefined),
@@ -63,7 +69,7 @@ export async function ottCatalog(
       const members = allProviders.filter((p) => familyFor(p.name) === family);
       const flagship = sortProviders(dedupeByFamily(members))[0];
       if (flagship && flagship.id !== providerId) {
-        return json({ redirectTo: `/ott/${flagship.id}` }, { ttl: 3600, stale: 86400 });
+        return json({ redirectTo: `/ott/${flagship.id}` }, CACHE_POLICY.catalogue);
       }
     }
 
@@ -76,7 +82,7 @@ export async function ottCatalog(
         region: providerRegion(providerId),
         hasNext: items.length >= 20,
       },
-      { ttl: 3600, stale: 86400 }
+      CACHE_POLICY.catalogue
     );
   });
 }
@@ -93,13 +99,13 @@ export function livePlan(request: Request, ctx: ExecutionContext): Promise<Respo
   if (kind !== "f1" && kind !== "cricket") {
     return Promise.resolve(json({ error: "bad_kind" }, { status: 400 }));
   }
-  return cachedJson(request, ctx, { ttl: 300, stale: 3600 }, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.live, async () => {
     if (kind === "f1") {
       return json(
         { plan: getF1PlaybackPlan(), preconnect: getF1PreconnectOrigin() },
-        { ttl: 300, stale: 3600 }
+        CACHE_POLICY.live
       );
     }
-    return json({ plan: getCricketPlaybackPlan(), preconnect: null }, { ttl: 300, stale: 3600 });
+    return json({ plan: getCricketPlaybackPlan(), preconnect: null }, CACHE_POLICY.live);
   });
 }

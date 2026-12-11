@@ -21,7 +21,7 @@ import MoreOnReelhouse from "@/components/home/MoreOnReelhouse";
 import { DoomsdayPromo } from "../components/home/DoomsdayPromo";
 import SafetyNotice from "@/components/common/SafetyNotice";
 import type { MediaRow as RowType, MediaSummary } from "@/types";
-import { HOME_ROW_KEYS } from "@/lib/home-rows";
+import { HOME_ROW_KEYS, homeRowPath } from "@/lib/home-rows";
 import { apiGet, useApi } from "../lib/api";
 
 const ROW_EYEBROWS: Record<string, string> = {
@@ -48,6 +48,12 @@ interface HomePayload {
 interface HeroArt {
   certification: string | null;
   logoUrl: string | null;
+}
+
+/** /api/home/rows/all: rows already at the edge, plus the ones to fetch. */
+interface HomeRowsBatch {
+  rows: Record<string, RowType>;
+  missing: string[];
 }
 
 /** Below this width a rail is trimmed to keep the phone DOM small. */
@@ -126,8 +132,9 @@ export function HomePage() {
   }, [attempt]);
 
   // Rows start at mount instead of waiting for /api/home, so the hero request
-  // is no longer a serial hop in front of them. Each row is still its own
-  // Worker invocation: together they would exceed the Free plan's CPU budget.
+  // is no longer a serial hop in front of them. They are read through the
+  // cache-only aggregate: composing all twelve on a miss would exceed the Free
+  // plan's CPU budget, and one request per row costs twelve round trips.
   //
   // Every key is requested up front on every viewport. The old phone-only
   // three-row budget waited on an IntersectionObserver sentinel that did not
@@ -135,24 +142,45 @@ export function HomePage() {
   // tablets stopped at "Top Movies in India".
   useEffect(() => {
     const controller = new AbortController();
-    for (const key of HOME_ROW_KEYS) {
-      if (loadedKeys.current.has(key)) continue;
-      loadedKeys.current.add(key);
-      apiGet<RowType>(
-        key === "doomsday" ? "/api/home/rows/doomsday?rev=2" : `/api/home/rows/${key}`,
-        controller.signal
-      )
-        .then((row) => {
-          if (controller.signal.aborted || !row.items?.length) return;
-          setRows((current) =>
-            current.some((entry) => entry.key === row.key) ? current : [...current, row]
-          );
-        })
+    const pending = HOME_ROW_KEYS.filter((key) => !loadedKeys.current.has(key));
+    if (!pending.length) return;
+    for (const key of pending) loadedKeys.current.add(key);
+
+    const addRow = (row: RowType) => {
+      if (controller.signal.aborted || !row.items?.length) return;
+      setRows((current) =>
+        current.some((entry) => entry.key === row.key) ? current : [...current, row]
+      );
+    };
+
+    const fetchRow = (key: (typeof HOME_ROW_KEYS)[number]) => {
+      apiGet<RowType>(homeRowPath(key), controller.signal)
+        .then(addRow)
         .catch(() => {
-          // An empty/failed row simply stays absent; the rest of the page is fine.
+          // An empty/failed row simply stays absent; the rest of the page is fine,
+          // and a later mount may ask for it again.
           if (!controller.signal.aborted) loadedKeys.current.delete(key);
         });
-    }
+    };
+
+    // One request for every row already at the edge, then only the gaps. A warm
+    // location serves the whole home page in three requests (/api/home, the
+    // hero-art batch and this one) instead of fourteen. A cold one behaves like
+    // the old code plus one cheap manifest request.
+    apiGet<HomeRowsBatch>("/api/home/rows/all", controller.signal)
+      .then((batch) => {
+        if (controller.signal.aborted) return;
+        for (const key of pending) {
+          const row = batch.rows?.[key];
+          if (row) addRow(row);
+          else fetchRow(key);
+        }
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        for (const key of pending) fetchRow(key);
+      });
+
     return () => controller.abort();
   }, [attempt]);
 

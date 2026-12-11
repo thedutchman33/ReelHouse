@@ -20,6 +20,7 @@ import {
   heroArtBatch,
   home,
   homeRow,
+  homeRowsAll,
   health,
   media,
   trailers,
@@ -35,7 +36,7 @@ import { livePlan, ottCatalog, ottIndex } from "./api/ott";
 import { h2h, player, roster, teamH2H } from "./api/cricket-stats";
 
 import { restrictedContentResponse } from "@/lib/content-restrictions";
-import { cachedResponse, json } from "./lib/cache";
+import { cachedResponse, json, peekCached } from "./lib/cache";
 import { SECURITY_HEADERS } from "./lib/headers";
 import { drainSetCookies, runWithRequest } from "./shims/next-headers";
 
@@ -220,6 +221,7 @@ async function handleApi(
   if (pathname === "/api/home") return home(request, ctx);
   if (pathname === "/api/home/hero") return hero(request, ctx);
   if (pathname === "/api/home/hero-art") return heroArtBatch(request, ctx, url);
+  if (pathname === "/api/home/rows/all") return homeRowsAll();
   const heroArtMatch = /^\/api\/home\/hero-art\/([^/]+)\/([^/]+)$/.exec(pathname);
   if (heroArtMatch) {
     return heroArt(request, ctx, {
@@ -337,6 +339,15 @@ export default {
     if (restricted) return secure(restricted);
 
     if (url.pathname.startsWith("/api/")) {
+      // A cache hit performs no upstream work, so it must not consume the
+      // visitor's abuse allowance. Without this, the home page alone (fourteen
+      // requests) burned a 200-per-minute bucket in a few visits even when
+      // every response came from the edge cache. Only misses are limited now.
+      if (request.method === "GET") {
+        const hit = await peekCached(request);
+        if (hit) return secure(hit);
+      }
+
       const limited = await rateLimited(request, env, url);
       if (limited) return secure(limited);
 

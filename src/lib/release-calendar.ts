@@ -58,7 +58,7 @@ function image(path: string | null | undefined, size: string): string | undefine
 async function tmdb<T = any>(
   path: string,
   params: Record<string, string> = {},
-  revalidate = 60 * 30
+  revalidate = 6 * 60 * 60
 ): Promise<T | null> {
   if (!TMDB_KEY) return null;
   const url = new URL(`${API_BASE}${path}`);

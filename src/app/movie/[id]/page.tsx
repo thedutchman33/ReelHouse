@@ -6,7 +6,7 @@ import { getMediaDetail, getPopularDetailIds } from "@/lib/tmdb";
 
 // ISR: TMDB data moves on TMDB's clock — revalidate in the background,
 // serve the cached page from the CDN edge (the reference's 25ms TTFB).
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 // Required for the revalidate above to do anything: a dynamic segment without
 // generateStaticParams is rendered per request. These ids are prerendered at
