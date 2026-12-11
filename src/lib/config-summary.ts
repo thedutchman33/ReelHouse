@@ -18,7 +18,6 @@ import type { ConfigStatus } from "@/lib/env";
  * per line). Pure and deterministic; contains no secret values by construction.
  */
 export function formatConfigSummary(status: ConfigStatus): string[] {
-  const onOff = (on: boolean): string => (on ? "on" : "off");
   const setState = (present: boolean): string => (present ? "set" : "not set");
   const row = (label: string, value: string): string =>
     `  • ${label.padEnd(18)}: ${value}`;
@@ -26,8 +25,6 @@ export function formatConfigSummary(status: ConfigStatus): string[] {
   return [
     "Reelhouse — environment configuration (each feature falls back to its default until its env is set):",
     row("metadata", status.metadata ? "live TMDB" : "mock catalog"),
-    row("subtitle search", onOff(status.subtitleSearch)),
-    row("subtitle download", onOff(status.subtitleDownload)),
     row("auth + persistence", status.supabase ? "Supabase" : "local (localStorage)"),
     row(
       "provider catalogue",

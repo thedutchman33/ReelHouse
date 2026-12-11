@@ -15,7 +15,7 @@ import "server-only";
 //   * worker/index.ts — before API routing, rate limiting and the static-asset
 //     fallback, so neither the SPA document nor a title-specific API runs.
 //   * src/lib/tmdb.ts#getMediaDetail — no metadata for a restricted title.
-//   * src/lib/providers.ts#getPlaybackServers — no provider plan or playback
+//   * src/lib/providers.ts#getPlaybackPlan — no provider plan or playback
 //     links for a restricted title.
 // ---------------------------------------------------------------------------
 
@@ -80,7 +80,6 @@ const PAGE_ROUTES: readonly RegExp[] = [
 /** Title-specific API endpoints that address a title through ?type=&id=. */
 const QUERY_ADDRESSED_API = new Set([
   "/api/watch-plan",
-  "/api/playback",
   "/api/moctale/snapshot",
 ]);
 

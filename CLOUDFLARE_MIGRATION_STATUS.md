@@ -102,7 +102,7 @@ throughout.
 | Cricket page | `/api/cricket?gender=men` 19 fixtures / 59 results / 100 players; `/api/cricket/rankings` 3 tables; `/cricket` desktop render verified |
 | Document titles | Home, static routes and data routes set the production strings, including on client-side navigation (`TV Shows \| REELHOUSE`, `The Matrix Watch \| REELHOUSE`) |
 | Search / browse / season | `/api/search?q=matrix&type=movie` 20 results; `/api/browse?type=movie` 159 items; `/api/seasons/1399/1` episodes |
-| Video providers | `/api/watch-plan?type=movie&id=603` lists 13 movie-capable providers (VidReal is TV-only) and 14 on TV; every template expands with the right id/season/episode; default VidBolt (priority 10); built-in surface last |
+| Video providers | `/api/watch-plan?type=movie&id=603` lists 13 movie-capable providers (VidReal is TV-only) and 14 on TV; every template expands with the right id/season/episode; default VidBolt (priority 10); every candidate is an external embed |
 | Provider origin allowlist | Every candidate carries `allowedOrigins`; `/api/watch-plan` includes Videasy's `vidy.st` + `www.vidy.st` + `videasy.to` and VidFast's `.vc` + `.pro` |
 | Cricket servers | `/api/live-plan?kind=cricket` lists all 10 (`Sony Liv - HIN` … `Trend48 - Willow 2`); deployed `/watch/cricket` picker shows all 10 |
 | Cricket statistics | roster men 507,412 B / women 343,306 B; player index 0 = Adeshola Adekunle; h2h and team-h2h 200; unknown player 404 |
@@ -172,9 +172,6 @@ TMDB_API_BASE            # optional override (api.tmdb.org here)
 TMDB_IMAGE_BASE          # optional override
 NEXT_PUBLIC_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_ANON_KEY
-OPENSUBTITLES_API_KEY
-OPENSUBTITLES_USERNAME
-OPENSUBTITLES_PASSWORD
 MOCTALE_COOKIE
 ```
 

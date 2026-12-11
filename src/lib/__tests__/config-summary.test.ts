@@ -8,8 +8,6 @@ import type { ConfigStatus } from "@/lib/env";
 
 const ALL_ON: ConfigStatus = {
   metadata: true,
-  subtitleSearch: true,
-  subtitleDownload: true,
   supabase: true,
   playback: { configuredSlots: 5, enabledSlots: 5 },
   optionals: {
@@ -20,8 +18,6 @@ const ALL_ON: ConfigStatus = {
 
 const ALL_OFF: ConfigStatus = {
   metadata: false,
-  subtitleSearch: false,
-  subtitleDownload: false,
   supabase: false,
   playback: { configuredSlots: 0, enabledSlots: 0 },
   optionals: {
@@ -36,8 +32,6 @@ describe("formatConfigSummary", () => {
   it("reports every live feature when all gates are on", () => {
     const text = joined(ALL_ON);
     expect(text).toContain("live TMDB");
-    expect(text).toContain("subtitle search   : on");
-    expect(text).toContain("subtitle download : on");
     expect(text).toContain("Supabase");
     expect(text).toContain("provider catalogue");
     expect(text).toContain("5 enabled (5 configured)");
@@ -48,8 +42,6 @@ describe("formatConfigSummary", () => {
   it("reports the fallback for every feature when all gates are off", () => {
     const text = joined(ALL_OFF);
     expect(text).toContain("mock catalog");
-    expect(text).toContain("subtitle search   : off");
-    expect(text).toContain("subtitle download : off");
     expect(text).toContain("local (localStorage)");
     expect(text).toContain("0 enabled (0 configured)");
     expect(text).toContain("service-role-key not set");
@@ -60,14 +52,11 @@ describe("formatConfigSummary", () => {
     const text = joined({
       ...ALL_OFF,
       metadata: true,
-      subtitleSearch: true,
       playback: { configuredSlots: 2, enabledSlots: 1 },
       optionals: { ...ALL_OFF.optionals, redisUrl: true },
     });
     expect(text).toContain("live TMDB");
-    expect(text).toContain("subtitle search   : on");
     // still off / fallback:
-    expect(text).toContain("subtitle download : off");
     expect(text).toContain("local (localStorage)");
     expect(text).toContain("1 enabled (2 configured)");
     expect(text).toContain("redis set");
@@ -75,9 +64,9 @@ describe("formatConfigSummary", () => {
   });
 
   it("returns one header line plus one row per feature and is deterministic", () => {
-    // header + metadata + search + download + auth + provider slots + optionals
-    expect(formatConfigSummary(ALL_ON)).toHaveLength(7);
-    expect(formatConfigSummary(ALL_OFF)).toHaveLength(7);
+    // header + metadata + auth + provider slots + optionals
+    expect(formatConfigSummary(ALL_ON)).toHaveLength(5);
+    expect(formatConfigSummary(ALL_OFF)).toHaveLength(5);
     // pure/deterministic: same input → identical output
     expect(formatConfigSummary(ALL_ON)).toEqual(formatConfigSummary(ALL_ON));
   });

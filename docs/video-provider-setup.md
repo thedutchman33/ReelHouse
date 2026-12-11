@@ -207,8 +207,6 @@ priority: 5,
 are listed in the same order. Ties are broken by provider id, so the order is
 stable.
 
-- The built-in player surface sits at priority `10000` and is not part of the
-  picker, so any playable provider automatically takes over.
 - The shipped catalogue uses 10 (VidBolt) through 140 (VidOut).
 
 To make one entry the primary and another the first fallback, change their
@@ -443,8 +441,8 @@ npm run test          # src/lib/__tests__/playback-manager.test.ts
 For a normal provider activation, you edit `src/config/video-providers.ts` and
 nothing else. In particular you should not need to touch:
 
-- `src/components/player/*` — ReelHouse's own built-in player (the native
-  surface). An external provider supplies its own complete player UI.
+- `src/components/playback/EmbedSurface.tsx` — the frame itself. An external
+  provider supplies its own complete player UI inside it.
 - `src/lib/playback/manager.ts` — the selection rules (priority, enable/disable,
   manual switch, fallback), all unit-tested.
 - `src/lib/library.ts`, the Supabase APIs, or the migrations — progress is
@@ -519,5 +517,5 @@ To test:
 4. If a server shows the player's error line, the source's token endpoint has
    probably rotated; a 403 from the stream CDN is upstream, not the proxy.
 
-Movie/TV/anime plans never read this catalogue, and cricket never falls back to
-the bundled sample clips.
+Movie/TV/anime plans never read this catalogue, and a cricket entry is never
+used as a fallback for them.

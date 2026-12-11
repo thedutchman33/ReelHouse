@@ -55,8 +55,6 @@ export function WatchPage({ type, id }: { type: string; id: string }) {
         type={type as Media["type"]}
         media={summary}
         detail={media}
-        overview={media.overview}
-        runtime={media.runtime}
         seasons={seasons}
         plan={plan}
         initialSeasonNumber={type === "movie" ? undefined : seasonNum}

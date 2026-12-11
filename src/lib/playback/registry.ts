@@ -70,9 +70,9 @@ export function isSafePlayerUrlTemplate(
 ): boolean {
   const probe = expandTemplate(template, { id: 1, season: 1, episode: 1 }).trim();
   if (!probe) return false;
-  // Same-origin absolute path (the built-in surface and the embed test fixture
-  // both use this). Reject `//host`,
-  // which is protocol-relative and therefore cross-origin.
+  // Same-origin absolute path (the embed test fixture and the cricket proxy
+  // both use this). Reject `//host`, which is protocol-relative and therefore
+  // cross-origin.
   if (probe.startsWith("/")) return !probe.startsWith("//");
   let url: URL;
   try {

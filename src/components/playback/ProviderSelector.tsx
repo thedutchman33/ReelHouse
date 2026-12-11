@@ -17,8 +17,7 @@ import { rovingKeyDown, usePopover } from "@/lib/use-popover";
 // the reason, so a misconfiguration is diagnosable from the UI instead of
 // silently vanishing.
 //
-// Reelhouse's own built-in surface is not a provider and is filtered out here as
-// well as upstream (see lib/providers#getPlaybackPlan).
+// Every entry is an external provider: Reelhouse renders no player of its own.
 //
 // Manual switching is always available. It is intentionally the ONLY switch path
 // for providers that cannot report their own failures.
@@ -52,8 +51,7 @@ export default function ProviderSelector({
     (active ?? buttons[0])?.focus();
   }, [open, selectedId]);
 
-  // Providers only — the built-in surface is never offered as a choice.
-  const listed = providers.filter((p) => !p.isBuiltIn);
+  const listed = providers;
   if (listed.length === 0) return null;
 
   const selected = listed.find((p) => p.id === selectedId);
@@ -139,9 +137,7 @@ export default function ProviderSelector({
                         }`}
                       >
                         {p.available
-                          ? p.surface === "embed"
-                            ? "Provider's own player"
-                            : "Reelhouse player"
+                          ? "Provider's own player"
                           : (p.unavailableReason ?? "Unavailable")}
                       </span>
                     </span>

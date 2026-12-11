@@ -15,7 +15,6 @@
 // outside both the build and the test suite.
 //
 //   node tools/mobile-audit/matrix.mjs http://192.168.29.102:3124
-//   node tools/mobile-audit/matrix.mjs http://127.0.0.1:3125 --set=native
 //   node tools/mobile-audit/matrix.mjs http://127.0.0.1:3124 --row=Genre
 
 import { writeFileSync } from "node:fs";
@@ -23,7 +22,6 @@ import { ANDROID_UA, launchChrome, Session, sleep } from "./cdp.mjs";
 
 const argv = process.argv.slice(2);
 const BASE = argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:3124";
-const SET = (argv.find((a) => a.startsWith("--set=")) ?? "--set=main").slice(6);
 const ROW = (argv.find((a) => a.startsWith("--row=")) ?? "--row=").slice(6);
 
 const PROFILES = [
@@ -378,17 +376,17 @@ function mainChecks(ids) {
     {
       row: "Fullscreen",
       route: watchMovie,
-      skip: "embed surface: fullscreen belongs to the provider's own player inside the iframe (CLAUDE.md) — see the --set=native run for Reelhouse's own control",
+      skip: "fullscreen belongs to the provider's own player inside the iframe (CLAUDE.md)",
     },
     {
       row: "Subtitles",
       route: watchMovie,
-      skip: "embed surface: subtitles belong to the provider's own player inside the iframe (CLAUDE.md) — see the --set=native run",
+      skip: "subtitles belong to the provider's own player inside the iframe (CLAUDE.md)",
     },
     {
       row: "Settings",
       route: watchMovie,
-      skip: "embed surface: quality/settings belong to the provider's own player inside the iframe (CLAUDE.md) — see the --set=native run",
+      skip: "quality/settings belong to the provider's own player inside the iframe (CLAUDE.md)",
     },
 
     // ---- search page + footer -------------------------------------------
@@ -432,51 +430,6 @@ const EPISODE_LINKS = `
   });
   return section ? Array.from(section.querySelectorAll('a[href*="/watch/"]')) : [];
 `;
-
-/**
- * Reelhouse's OWN player surface. Reachable only with no provider slot
- * configured, which is why this set runs against a separate server started with
- * the five slots neutralised in its process environment — no file, and no
- * provider configuration, is touched.
- */
-function nativeChecks(ids) {
-  const watchMovie = `/watch/movie/${ids.movie}`;
-  return [
-    {
-      row: "Play",
-      route: watchMovie,
-      wake: true,
-      note: "native surface transport",
-      steps: [{ tap: { css: "button", ariaStarts: "Pl" }, want: "ctl" }],
-    },
-    {
-      row: "Subtitles",
-      route: watchMovie,
-      wake: true,
-      note: 'opens PlayerSettings (role="dialog", aria-hidden toggled) on its subtitles tab — not a menu',
-      steps: [{ tap: { css: "button", aria: "Subtitles & audio" }, want: "shown" }],
-    },
-    {
-      row: "Settings",
-      route: watchMovie,
-      wake: true,
-      note: "the same sheet as Subtitles & audio, opened on its quality tab",
-      steps: [{ tap: { css: "button", aria: "Player settings" }, want: "shown" }],
-    },
-    {
-      row: "Fullscreen",
-      route: watchMovie,
-      wake: true,
-      steps: [{ tap: { css: "button", ariaStarts: "Fullscreen" }, want: ["fullscreen", "ctl"] }],
-    },
-    {
-      row: "Back",
-      route: watchMovie,
-      wake: true,
-      steps: [{ tap: { css: "a", aria: "Back to details" }, want: "url" }],
-    },
-  ];
-}
 
 // ---------------------------------------------------------------------------
 // Runner
@@ -645,9 +598,9 @@ async function main() {
     tv: tvHref ? tvHref.split("/")[2] : null,
   };
   if (!ids.movie || !ids.tv) throw new Error(`Could not discover ids (movie=${movieHref} tv=${tvHref})`);
-  console.log(`base ${BASE} · set ${SET} · movie ${ids.movie} · tv ${ids.tv}`);
+  console.log(`base ${BASE} · movie ${ids.movie} · tv ${ids.tv}`);
 
-  const checks = (SET === "native" ? nativeChecks(ids) : mainChecks(ids)).filter(
+  const checks = mainChecks(ids).filter(
     (c) => !ROW || c.row.toLowerCase().includes(ROW.toLowerCase())
   );
 
@@ -710,7 +663,7 @@ async function main() {
     if (r.status === "n/a") return "n/a";
     return r.status === "pass" ? "PASS" : "FAIL";
   };
-  console.log(`\n\n===== MATRIX (${SET}) =====`);
+  console.log("\n\n===== MATRIX =====");
   console.log(`${"ROW".padEnd(30)}${"DESKTOP".padEnd(10)}${"PORTRAIT".padEnd(10)}LANDSCAPE`);
   for (const row of rows) {
     console.log(
@@ -728,8 +681,8 @@ async function main() {
   }
 
   writeFileSync(
-    `tools/mobile-audit/matrix-${SET}.json`,
-    JSON.stringify({ base: BASE, set: SET, ids, results }, null, 2)
+    "tools/mobile-audit/matrix.json",
+    JSON.stringify({ base: BASE, ids, results }, null, 2)
   );
 
   session.close();

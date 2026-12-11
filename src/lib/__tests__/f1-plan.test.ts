@@ -6,12 +6,11 @@ import {
   getF1PreconnectOrigin,
 } from "@/lib/f1-playback";
 import { isSafePlayerUrlTemplate } from "@/lib/playback/registry";
-import { getPlaybackServers } from "@/lib/providers";
 
 // ---------------------------------------------------------------------------
 // F1 plan tests. The list is a checked-in config, so these also act as a
-// content guard: duplicate ids, unsafe URLs and accidental built-in clips fail
-// here instead of in the watch page.
+// content guard: duplicate ids and unsafe URLs fail here instead of in the
+// watch page.
 // ---------------------------------------------------------------------------
 
 describe("F1 server config", () => {
@@ -35,7 +34,6 @@ describe("F1 playback plan", () => {
   it("lists every configured server, enabled or not", () => {
     const plan = getF1PlaybackPlan();
     expect(plan.providers).toHaveLength(F1_SERVERS.length);
-    expect(plan.providers.every((provider) => !provider.isBuiltIn)).toBe(true);
   });
 
   it("only turns enabled, safe entries into candidates", () => {
@@ -59,7 +57,6 @@ describe("F1 playback plan", () => {
   it("marks F1 capabilities on every entry", () => {
     const plan = getF1PlaybackPlan();
     for (const provider of plan.providers) {
-      expect(provider.surface).toBe("embed");
       expect(provider.capabilities.supportedMediaTypes).toEqual(["f1"]);
       expect(provider.capabilities.canReportProgress).toBe(false);
       expect(provider.capabilities.canReportFailure).toBe(false);
@@ -104,10 +101,6 @@ describe("F1 playback plan", () => {
     expect(plan.providers[0].available).toBe(false);
     expect(plan.providers[0].unavailableReason).toMatch(/https/i);
     expect(plan.candidates).toHaveLength(0);
-  });
-
-  it("never falls back to the bundled sample clips", async () => {
-    await expect(getPlaybackServers("f1", 1)).resolves.toEqual([]);
   });
 
   it("preconnects to the first enabled absolute server only", () => {

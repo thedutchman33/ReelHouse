@@ -23,8 +23,8 @@ import type {
 // schedule/telemetry data used by the dashboard.
 //
 // A disabled or unsafe entry stays in `providers` (visible, with a reason) but
-// never becomes a `candidate`. There is deliberately no built-in sample clip
-// for F1 — the surface is embed-only.
+// never becomes a `candidate`. Playback is embed-only: a provider that cannot be
+// framed simply has no candidate.
 // ---------------------------------------------------------------------------
 
 const F1_CAPABILITIES: ProviderCapabilities = {
@@ -57,11 +57,9 @@ export function buildF1PlaybackPlan(
       id: server.id,
       displayName: server.name,
       priority: server.priority,
-      surface: "embed",
       capabilities: F1_CAPABILITIES,
       available: reason === null,
       ...(reason === null ? {} : { unavailableReason: reason }),
-      isBuiltIn: false,
     };
     providers.push(provider);
     if (reason === null) {

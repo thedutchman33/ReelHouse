@@ -12,15 +12,15 @@
       surface can be tested with nothing connected. It deliberately behaves the
       way an external provider is expected to:
 
-        • it supplies its OWN complete player UI (the browser's native controls,
-          including seek, volume, fullscreen, subtitles and picture-in-picture) —
-          Reelhouse renders none of that for embed providers;
+        • it supplies its OWN complete player UI — Reelhouse renders none of that
+          for embed providers;
         • it is addressed purely by a URL carrying a media id (+ season/episode);
         • it reports its state to the parent with postMessage.
 
-      It plays only the Creative-Commons clips already bundled in this repo, and
-      is served same-origin from /public/media (which the Next.js proxy matcher
-      already excludes), so it needs no route, no network and no CSP change.
+      It synthesises a timeline instead of loading a video file, so it needs no
+      bundled media, no route, no network and no CSP change. Click the frame to
+      pause/resume — the fixture owns that control, not Reelhouse. What this
+      harness exercises is the MESSAGE contract below, not a codec.
 
       Query parameters (this fixture's own contract):
         type=movie|tv   id=<media id>   season=<n>   episode=<n>
@@ -42,6 +42,7 @@
         --ink: #f4f4f5;
         --muted: #a1a1aa;
         --line: rgba(244, 244, 245, 0.14);
+        --accent: #34d399;
       }
       * {
         box-sizing: border-box;
@@ -87,12 +88,37 @@
         align-items: center;
         justify-content: center;
         padding: 12px;
+        cursor: pointer;
       }
-      video {
+      .clock {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
         width: 100%;
+        max-width: 34rem;
+      }
+      .time {
+        font-variant-numeric: tabular-nums;
+        font-size: 20px;
+        font-weight: 600;
+      }
+      .bar {
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background-color: rgba(244, 244, 245, 0.14);
+        overflow: hidden;
+      }
+      .bar span {
+        display: block;
         height: 100%;
-        max-height: 100%;
-        background: #000;
+        width: 0;
+        background-color: var(--accent);
+      }
+      .state {
+        color: var(--muted);
+        font-size: 12px;
       }
       .error {
         max-width: 42ch;
@@ -119,8 +145,8 @@
     </header>
     <main id="stage"></main>
     <footer id="note">
-      Test fixture — plays a bundled Creative-Commons clip. This player's
-      controls belong to the “provider”, not to Reelhouse.
+      Test fixture — synthetic timeline. Its controls belong to the “provider”,
+      not to Reelhouse.
     </footer>
 
     <script>
@@ -128,16 +154,9 @@
         "use strict";
 
         var SOURCE = "reelhouse-mock-embed";
-        var CLIPS = [
-          {
-            url: "/media/big-buck-bunny.mp4",
-            title: "Big Buck Bunny (CC-BY, Blender Foundation)",
-          },
-          {
-            url: "/media/sintel.mp4",
-            title: "Sintel (CC-BY, Blender Foundation)",
-          },
-        ];
+        // Long enough to watch progress and seek behaviour, short enough to reach
+        // `ended` in a test run.
+        var DURATION_S = 96;
 
         var params = new URLSearchParams(window.location.search);
         var mediaType = params.get("type") === "tv" ? "tv" : "movie";
@@ -148,6 +167,7 @@
 
         var stage = document.getElementById("stage");
         var context = document.getElementById("context");
+        var note = document.getElementById("note");
 
         function post(payload) {
           payload.source = SOURCE;
@@ -158,16 +178,6 @@
           } catch (err) {
             /* no parent (opened directly) — nothing to report to */
           }
-        }
-
-        // Deterministic clip choice, so the same title always looks the same.
-        function pickClip() {
-          var seed = 0;
-          var key = id + ":" + season + ":" + episode;
-          for (var i = 0; i < key.length; i++) {
-            seed = (seed + key.charCodeAt(i)) % 997;
-          }
-          return CLIPS[seed % CLIPS.length];
         }
 
         context.textContent =
@@ -191,51 +201,79 @@
           return;
         }
 
-        var clip = pickClip();
-        var video = document.createElement("video");
-        video.controls = true;
-        video.preload = "metadata";
-        video.playsInline = true;
-        video.setAttribute("controlsList", "nodownload");
-        video.src = clip.url;
+        var clock = document.createElement("div");
+        clock.className = "clock";
+        clock.innerHTML =
+          '<span class="time" id="time">0:00 / ' +
+          format(DURATION_S) +
+          "</span>" +
+          '<div class="bar"><span id="fill"></span></div>' +
+          '<span class="state" id="state">Playing — click to pause</span>';
+        stage.appendChild(clock);
 
-        // The provider owns its own subtitle UI too.
-        var track = document.createElement("track");
-        track.kind = "subtitles";
-        track.label = "English";
-        track.srclang = "en";
-        track.src = "/media/subtitles/sample-en.vtt";
-        video.appendChild(track);
+        var timeEl = document.getElementById("time");
+        var fillEl = document.getElementById("fill");
+        var stateEl = document.getElementById("state");
 
-        stage.appendChild(video);
-        document.getElementById("note").textContent =
-          "Test fixture — " + clip.title;
+        function format(seconds) {
+          var total = Math.max(0, Math.floor(seconds));
+          var m = Math.floor(total / 60);
+          var s = total % 60;
+          return m + ":" + (s < 10 ? "0" : "") + s;
+        }
 
-        video.addEventListener("loadedmetadata", function () {
-          post({ type: "ready" });
+        var position = 0;
+        var playing = true;
+        var ended = false;
+        var lastSent = 0;
+
+        function render() {
+          timeEl.textContent = format(position) + " / " + format(DURATION_S);
+          fillEl.style.width = (position / DURATION_S) * 100 + "%";
+          stateEl.textContent = ended
+            ? "Ended"
+            : playing
+              ? "Playing — click to pause"
+              : "Paused — click to play";
+        }
+
+        // The fixture reports the same documented messages a real embed would.
+        post({ type: "ready" });
+        render();
+
+        stage.addEventListener("click", function () {
+          if (ended) {
+            position = 0;
+            ended = false;
+            playing = true;
+          } else {
+            playing = !playing;
+          }
+          render();
         });
 
-        // Throttle to about once a second; Reelhouse throttles its own writes too.
-        var lastSent = 0;
-        video.addEventListener("timeupdate", function () {
+        window.setInterval(function () {
+          if (!playing || ended) return;
+          position = Math.min(DURATION_S, position + 1);
+          render();
+
+          // Throttle to about once a second; Reelhouse throttles its own writes too.
           var now = Date.now();
           if (now - lastSent < 1000) return;
           lastSent = now;
-          if (!isFinite(video.duration) || video.duration <= 0) return;
-          post({
-            type: "timeupdate",
-            currentTime: video.currentTime,
-            duration: video.duration,
-          });
-        });
+          post({ type: "timeupdate", currentTime: position, duration: DURATION_S });
 
-        video.addEventListener("ended", function () {
-          post({ type: "ended" });
-        });
+          if (position >= DURATION_S) {
+            ended = true;
+            playing = false;
+            render();
+            post({ type: "ended" });
+          }
+        }, 1000);
 
-        video.addEventListener("error", function () {
-          post({ type: "error", message: "Mock clip failed to load" });
-        });
+        note.textContent =
+          "Test fixture — synthetic timeline. Its controls belong to the " +
+          "“provider”, not to Reelhouse.";
       })();
     </script>
   </body>

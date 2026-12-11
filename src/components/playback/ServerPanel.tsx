@@ -70,8 +70,7 @@ export default function ServerPanel({
   autoTestSpeed?: boolean;
 }) {
   const router = useRouter();
-  // Providers only — the built-in surface is never offered as a choice.
-  const listed = providers.filter((p) => !p.isBuiltIn);
+  const listed = providers;
   const [mbps, setMbps] = useState<number | null>(null);
   const [testing, setTesting] = useState(false);
   const [rechecking, setRechecking] = useState(false);

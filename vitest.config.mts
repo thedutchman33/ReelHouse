@@ -18,9 +18,10 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts"],
     alias: {
-      // `src/lib/opensubtitles.ts` begins with `import "server-only"`, whose real
-      // module throws when imported outside a React Server Component. Stub it so
-      // the pure `ensureVtt` export is reachable from tests.
+      // The playback modules (`src/lib/providers.ts`, `playback/registry.ts`) begin
+      // with `import "server-only"`, whose real module throws when imported
+      // outside a React Server Component. Stub it so their pure exports are
+      // reachable from tests.
       "server-only": fileURLToPath(
         new URL("./test/stubs/server-only.ts", import.meta.url)
       ),

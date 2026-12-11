@@ -1,4 +1,4 @@
-import type { MediaType, PlaybackServer } from "@/types";
+import type { MediaType } from "@/types";
 
 // ---------------------------------------------------------------------------
 // Provider-agnostic playback types.
@@ -25,18 +25,6 @@ export const PROVIDER_SLOT_COUNT = 15;
 export type ProviderSlotNumber =
   | 1 | 2 | 3 | 4 | 5
   | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
-
-/**
- * How a provider's player is rendered inside the playback container.
- *
- * - `embed`  — the provider hosts its own complete player UI; Reelhouse frames
- *              it and supplies only the surrounding experience. This is the mode
- *              a future external provider is expected to use.
- * - `native` — Reelhouse renders the media itself with its own player. Used ONLY
- *              by the built-in base surface (see playback/builtin.ts), which runs
- *              when no external provider is configured.
- */
-export type SurfaceKind = "native" | "embed";
 
 /**
  * What a provider is documented to be able to do.
@@ -101,18 +89,11 @@ export interface ProviderDescriptor {
   id: string;
   displayName: string;
   priority: number;
-  surface: SurfaceKind;
   capabilities: ProviderCapabilities;
   /** True when this provider is playable for the current request. */
   available: boolean;
   /** Why it is not playable — rendered as a disabled row in the selector. */
   unavailableReason?: string;
-  /**
-   * True for Reelhouse's own built-in playback surface. It is not an external
-   * provider, so it is never listed in the provider selector and is never a
-   * switch/fallback target — it is the floor beneath the provider layer.
-   */
-  isBuiltIn: boolean;
 }
 
 /**
@@ -122,28 +103,26 @@ export interface ProviderDescriptor {
  * re-expand it when the season/episode changes without a round-trip — keeping
  * media/season/episode context provider-independent.
  */
-export type ResolvedSurface =
-  | { kind: "native"; servers: PlaybackServer[] }
-  | {
-      kind: "embed";
-      urlTemplate: string;
-      /**
-       * Optional iframe `sandbox` value. Unset for ordinary providers, whose own
-       * player is framed as-is. The cricket plan sets
-       * `allow-scripts allow-same-origin` so the proxy cannot open popups,
-       * navigate this tab or submit forms while still giving encrypted streams
-       * the real origin EME requires. Only a server-built plan should set this.
-       */
-      sandbox?: string;
-      /**
-       * Origins the embed may post progress messages from. Set by the server
-       * from the provider catalogue (its own template hosts plus any documented
-       * redirect hosts). When omitted, the embed surface allows only the
-       * loaded URL's origin, which is right for F1's configured players and the
-       * same-origin cricket proxy.
-       */
-      allowedOrigins?: string[];
-    };
+export type ResolvedSurface = {
+  kind: "embed";
+  urlTemplate: string;
+  /**
+   * Optional iframe `sandbox` value. Unset for ordinary providers, whose own
+   * player is framed as-is. The cricket plan sets `allow-scripts
+   * allow-same-origin` so the proxy cannot open popups, navigate this tab or
+   * submit forms while still giving encrypted streams the real origin EME
+   * requires. Only a server-built plan should set this.
+   */
+  sandbox?: string;
+  /**
+   * Origins the embed may post progress messages from. Set by the server from
+   * the provider catalogue (its own template hosts plus any documented redirect
+   * hosts). When omitted, the embed surface allows only the loaded URL's
+   * origin, which is right for F1's configured players and the same-origin
+   * cricket proxy.
+   */
+  allowedOrigins?: string[];
+};
 
 /** One playable provider plus its payload. */
 export interface PlaybackCandidate {
@@ -155,12 +134,12 @@ export interface PlaybackCandidate {
 export interface PlaybackPlan {
   /**
    * The operator's configured providers, ordered by priority, including
-   * unavailable ones so the selector can explain them. Unconfigured slots and the
-   * built-in surface are NOT here — this list is exactly what the selector shows,
-   * so it is empty until a provider is configured.
+   * unavailable ones so the selector can explain them. Unconfigured slots are
+   * NOT here — this list is exactly what the selector shows, so it is empty until
+   * a provider is configured.
    */
   providers: ProviderDescriptor[];
-  /** Everything that can actually play, ordered by priority (built-in included). */
+  /** Everything that can actually play, ordered by priority. */
   candidates: PlaybackCandidate[];
 }
 

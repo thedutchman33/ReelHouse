@@ -8,7 +8,6 @@ import {
   type CricketServerConfig,
 } from "@/lib/cricket-playback";
 import { CRICKET_EMBED_PATH } from "@/lib/cricket-embed";
-import { getPlaybackServers } from "@/lib/providers";
 
 // ---------------------------------------------------------------------------
 // Cricket plan tests. The server list is a checked-in catalogue, so these cover
@@ -156,7 +155,6 @@ describe("cricket playback plan", () => {
     expect(plan.candidates.map((candidate) => candidate.provider.id)).toEqual([
       "cricket-1",
     ]);
-    expect(plan.providers.every((provider) => !provider.isBuiltIn)).toBe(true);
     expect(plan.providers[4].unavailableReason).toBe("Source is between events");
     expect(plan.providers[1].unavailableReason).toMatch(/no stream url/i);
     expect(plan.providers[2].unavailableReason).toMatch(/https/i);
@@ -180,14 +178,10 @@ describe("cricket playback plan", () => {
 
   it("marks the plan as cricket-only", () => {
     for (const provider of plan.providers) {
-      expect(provider.surface).toBe("embed");
       expect(provider.capabilities.supportedMediaTypes).toEqual(["cricket"]);
       expect(provider.capabilities.canReportProgress).toBe(false);
       expect(provider.capabilities.canReportFailure).toBe(false);
     }
   });
 
-  it("never falls back to the bundled sample clips", async () => {
-    await expect(getPlaybackServers("cricket", 1)).resolves.toEqual([]);
-  });
 });

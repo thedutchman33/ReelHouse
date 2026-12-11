@@ -17,7 +17,7 @@ client on top of it.
 
 ## Running
 
-Start a server first, then point a script at it. Both surfaces matter:
+Start a server first, then point a script at it:
 
 ```bash
 # the whole functional matrix (desktop / Android portrait / Android landscape)
@@ -25,15 +25,11 @@ node tools/mobile-audit/matrix.mjs http://127.0.0.1:3123
 
 # one row only, while iterating
 node tools/mobile-audit/matrix.mjs http://127.0.0.1:3123 --row=Genre
-
-# Reelhouse's own player: reachable only when no provider slot is configured
-node tools/mobile-audit/matrix.mjs http://127.0.0.1:3125 --set=native
 ```
 
-To reach the native surface, use `--set=native` as shown above. Providers are no
-longer environment-backed: the checked-in catalogue in
-`src/config/video-providers.ts` is the only source, so there is no env override to
-neutralise.
+Playback is provider-only: the checked-in catalogue in
+`src/config/video-providers.ts` is the only source of players, and each one draws
+its own controls inside the frame.
 
 Prefer `next start` over `next dev` for anything conclusive: the dev-tools
 indicator (`nextjs-portal`) is itself an overlay and will occlude a control in the
@@ -56,7 +52,6 @@ addresses in `allowedDevOrigins` (see below).
 | `hero-probe.mjs` | The home hero's rotator, dots, and the `-mt-4` row that overlaps them. |
 | `detail.mjs` | Detail-page hero controls. |
 | `drawer-probe.mjs` | Which element wins over the modal episode drawer, and why. Found the `z-60` chrome. |
-| `native-probe.mjs` | The native player's layer geometry — found the control bar sitting below the fold in landscape. |
 | `hover-probe.mjs` | The other half of the `.hover-reveal` contract: inert at rest, but still revealed and clickable on hover **and** on keyboard focus. |
 
 Machine-readable dumps (`matrix-*.json`) are written next to the scripts on each

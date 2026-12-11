@@ -182,45 +182,4 @@ export interface TrailerFeed {
   kind: TrailerKind;
 }
 
-/** Normalized playback source returned by any VideoProvider. */
-export interface SubtitleTrack {
-  label: string;
-  srcLang: string;
-  url: string;
-}
 
-export interface VideoSource {
-  playbackUrl: string;
-  type: "hls" | "dash" | "mp4" | "youtube";
-  subtitles?: SubtitleTrack[];
-  poster?: string;
-  /** Human-readable note about where this stream comes from. */
-  sourceLabel: string;
-  /** True when this is a bundled freely-licensed sample clip, not licensed content. */
-  isSample: boolean;
-  expiresAt?: string;
-}
-
-/**
- * A user-selectable playback server, normalized by the VideoProvider layer.
- *
- * With nothing connected these all resolve to the bundled freely-licensed sample
- * clips — they exist to exercise the player's server-picker UI. A real provider
- * returns the same shape from its own catalogue, so no player component needs to
- * change. The UI treats this as opaque data: it never knows or cares which
- * concrete provider produced it.
- */
-export interface PlaybackServer {
-  /** Stable id used for selection/favorite state. */
-  id: string;
-  /** Display name of the source (original, not a real third-party brand). */
-  name: string;
-  /** Audio-track description, e.g. "Original audio", "Hindi audio". */
-  audioLabel: string;
-  /** ISO 3166-1 alpha-2 region code shown as a small badge, e.g. "US". */
-  countryCode: string;
-  /** Short quality hint, e.g. "Up to 4K", "1080p". */
-  qualityLabel: string;
-  /** The normalized source this server resolves to. */
-  source: VideoSource;
-}

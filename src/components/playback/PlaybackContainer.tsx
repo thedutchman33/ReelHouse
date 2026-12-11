@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import VideoPlayer from "@/components/player/VideoPlayer";
 import { BackIcon } from "@/components/player/icons";
 import PosterImage from "@/components/media/PosterImage";
 import WatchDock from "@/components/playback/WatchDock";
@@ -46,12 +45,8 @@ import ProviderSelector from "./ProviderSelector";
 // (src/lib/playback/manager.ts), so the rules are unit-tested rather than
 // scattered through this component.
 //
-// Two surfaces:
-//   native — renders Reelhouse's own VideoPlayer, completely unchanged. This is
-//            the built-in base surface, selected when no external provider is
-//            configured, so playback behaves exactly as it always has.
-//   embed  — frames a provider's own player (EmbedSurface). Reelhouse adds no
-//            playback controls of its own on this surface.
+// One surface: `embed` — frames a provider's own player (EmbedSurface).
+// Reelhouse adds no playback controls of its own; the provider owns them.
 //
 // Provider-independence: the title, season, episode and saved position live here
 // and in the library store — never inside a provider — so switching provider
@@ -110,28 +105,6 @@ function nextEpisodeOf(
 }
 
 /**
- * Current season/episode from the URL.
- *
- * The custom player rewrites `?s`/`?e` as the viewer moves through a series
- * (history.replaceState), so the URL — not this component's initial props — is
- * the truth when switching away from the native surface. Reading it keeps the
- * episode intact across a provider switch without touching any player file.
- */
-function episodeFromUrl(fallback: { season: number; episode: number }): {
-  season: number;
-  episode: number;
-} {
-  if (typeof window === "undefined") return fallback;
-  const params = new URLSearchParams(window.location.search);
-  const s = Number(params.get("s"));
-  const e = Number(params.get("e"));
-  return {
-    season: Number.isFinite(s) && s > 0 ? s : fallback.season,
-    episode: Number.isFinite(e) && e > 0 ? e : fallback.episode,
-  };
-}
-
-/**
  * What an embed frame is loaded with, and where its player should begin.
  * `startAt` is in seconds; null means "play from the beginning".
  */
@@ -145,8 +118,6 @@ export default function PlaybackContainer({
   type,
   media,
   detail = null,
-  overview,
-  runtime,
   seasons,
   plan,
   initialSeasonNumber,
@@ -159,8 +130,6 @@ export default function PlaybackContainer({
   /** Full detail record (cast, tagline, recommendations) for the info section
       below the player. Optional so playback keeps working without it. */
   detail?: Media | null;
-  overview?: string;
-  runtime?: number;
   seasons: Season[];
   plan: PlaybackPlan;
   initialSeasonNumber?: number;
@@ -280,8 +249,8 @@ export default function PlaybackContainer({
    *
    * The library store is the single source of truth: a saved record for the
    * exact media+episode is reused, unless the title was finished or the position
-   * is too close to either end to be worth resuming (mirrors the built-in
-   * player's own guard). Returns null when the player should begin at 0.
+   * is too close to either end to be worth resuming. Returns null when the
+   * player should begin at 0.
    */
   const savedStartAt = useCallback(
     (nextSeason: number, nextEpisode: number): number | null => {
@@ -352,9 +321,6 @@ export default function PlaybackContainer({
   // Theater mode: player stage expands past its 1180px column to the full
   // content width (reference watch-page "Theater" control).
   const [theater, setTheater] = useState(false);
-  // A `?t=` deep link applies to the first mount only; after a provider switch the
-  // saved position (which the switch must not reset) takes over.
-  const [switched, setSwitched] = useState(false);
 
   const candidate = useMemo(
     () => findCandidate(plan.candidates, type, selectedId),
@@ -393,22 +359,19 @@ export default function PlaybackContainer({
   useEffect(() => cancelAdvance, [cancelAdvance]);
 
   // ------------------------------- progress --------------------------------
-  // One sink, keyed by media/episode, for every embed provider. The native
-  // surface keeps persisting progress inside the existing player (unchanged), so
-  // it is intentionally NOT recorded twice here.
+  // One sink, keyed by media/episode, for every embed provider.
   const episodeRef: EpisodeRef | null = hasEpisodes
     ? { seasonNumber: season, episodeNumber: episode, title: episodeTitle(seasonsWithEpisodes, season, episode) }
     : null;
 
   const recorderRef = useRef<ProgressRecorder | null>(null);
-  const surfaceKind = candidate?.surface.kind ?? null;
   // Embeds are observed through messages they actually send: a provider's own
   // documented adapter, or the namespaced Reelhouse bridge. Recording is on for
   // every embed because only what ARRIVED is ever written — a frame that reports
   // nothing produces no progress, while one that does (Videasy, VidLink,
   // VidNest, VidRift, the bridge) keeps the saved position real instead of
   // leaving every episode stuck at 0:00.
-  const recordEnabled = candidate?.surface.kind === "embed" && provider !== null;
+  const recordEnabled = provider !== null;
 
   useEffect(() => {
     // Handing the title to an external provider's player is the one thing
@@ -416,11 +379,10 @@ export default function PlaybackContainer({
     // controls, and only a provider with DOCUMENTED progress events ever reports
     // a position (recordEnabled). Recording the start here is what keeps watch
     // history provider-independent — no provider event is assumed or invented.
-    // The built-in player marks its own start on `play`, where a real play event
-    // exists, so it is deliberately not marked here. Live channels are embeds
-    // with no title/episode history to record — writing one would pollute
-    // Continue Watching with a channel that can never be resumed.
-    if (surfaceKind === "embed" && !isLiveMediaType(type)) {
+    // Live channels are embeds with no title/episode history to record — writing
+    // one would pollute Continue Watching with a channel that can never be
+    // resumed.
+    if (!isLiveMediaType(type)) {
       markPlaybackStarted({ media, episode: episodeRef });
     }
     const recorder = createProgressRecorder({
@@ -438,7 +400,6 @@ export default function PlaybackContainer({
   }, [
     media,
     recordEnabled,
-    surfaceKind,
     episodeRef?.seasonNumber,
     episodeRef?.episodeNumber,
     episodeRef?.title,
@@ -449,16 +410,9 @@ export default function PlaybackContainer({
   const selectProvider = useCallback(
     (nextId: string) => {
       if (nextId === selectedId) return;
-      // The native player owns episode navigation while it is on screen; recover
-      // where the viewer actually is before handing over. A new provider's frame
-      // must open at that episode, too.
-      const current = hasEpisodes
-        ? episodeFromUrl({ season, episode })
-        : { season, episode };
-      if (hasEpisodes) {
-        setSeason(current.season);
-        setEpisode(current.episode);
-      }
+      // A new provider's frame must open at the episode the viewer is on, which
+      // this container already tracks for the embed.
+      const current = { season, episode };
       // The new frame opens at, and records, this episode.
       playingEpisodeRef.current = current;
       staleEpisodeRef.current = null;
@@ -469,7 +423,6 @@ export default function PlaybackContainer({
       });
       recorderRef.current?.flush();
       setSelectedId(nextId);
-      setSwitched(true);
       setFailure(null);
       setNotice(null);
       // A deliberate choice starts a fresh chain.
@@ -496,7 +449,6 @@ export default function PlaybackContainer({
         // The fallback frame opens where the viewer actually is.
         setEmbedTarget({ season, episode, startAt: savedStartAt(season, episode) });
         setSelectedId(fallback.provider.id);
-        setSwitched(true);
         setFailure(null);
         setNotice({ from: from.displayName, to: fallback.provider.displayName });
         return;
@@ -530,8 +482,8 @@ export default function PlaybackContainer({
           title: episodeTitle(seasonsWithEpisodes, nextSeason, nextEpisode),
         },
       });
-      // Mirror what the custom player does, so the URL stays the shared source of
-      // truth for the current episode across a provider switch.
+      // The URL stays the shared source of truth for the current episode across
+      // a provider switch and a reload.
       window.history.replaceState(
         null,
         "",
@@ -546,23 +498,6 @@ export default function PlaybackContainer({
       });
     },
     [season, episode, media, type, seasonsWithEpisodes, savedStartAt]
-  );
-
-  /**
-   * The native player moved itself to another episode (Next, autoplay, the
-   * player's own episode drawer). Follow it, so the container's episode — and
-   * with it watch history, the URL and the embed URLs — describes what is
-   * actually playing instead of the episode the page was opened with.
-   */
-  const handlePlayerEpisodeChange = useCallback(
-    (nextSeason: number, nextEpisode: number) => {
-      // The native player moved playback itself; the URL and any later embed
-      // switch must agree with it.
-      playingEpisodeRef.current = { season: nextSeason, episode: nextEpisode };
-      setSeason(nextSeason);
-      setEpisode(nextEpisode);
-    },
-    []
   );
 
   /**
@@ -690,22 +625,14 @@ export default function PlaybackContainer({
       />
     ) : null;
 
-  const nativeSurface =
-    candidate.surface.kind === "native" ? candidate.surface : null;
-  const embedSurface =
-    candidate.surface.kind === "embed" ? candidate.surface : null;
+  const embedSurface = candidate.surface;
   // Only a server-built plan sets this (the sanitized cricket proxy); ordinary
   // providers keep the unsandboxed frame they have always had.
-  const embedSandbox =
-    candidate.surface.kind === "embed" ? candidate.surface.sandbox : undefined;
+  const embedSandbox = candidate.surface.sandbox;
   // Origins the provider may report progress from. F1 and cricket plans omit
   // this; the embed surface then allows only the loaded URL's own origin (the
   // same-origin sanitizer for cricket).
-  const embedAllowedOrigins =
-    candidate.surface.kind === "embed"
-      ? candidate.surface.allowedOrigins
-      : undefined;
-  const isNative = nativeSurface !== null;
+  const embedAllowedOrigins = candidate.surface.allowedOrigins;
   const contextLabel = hasEpisodes
     ? `${media.title} · S${season}:E${episode}`
     : media.title;
@@ -826,81 +753,56 @@ export default function PlaybackContainer({
                 theater ? "" : "max-w-[1180px]"
               }`}
             >
-              {isNative ? (
-                <VideoPlayer
-                  // Remounting per provider keeps the player's own lifecycle intact
-                  // (it re-reads saved progress on mount) instead of mutating it.
-                  key={`native:${selectedId}`}
-                  embedded
-                  type={type}
-                  media={media}
-                  overview={overview}
-                  runtime={runtime}
-                  // Loaded per season (the page ships metadata only), so the
-                  // player gets real episode titles, Next/autoplay and the
-                  // per-episode progress keys it needs.
-                  seasons={seasonsWithEpisodes}
-                  servers={nativeSurface.servers}
-                  initialSeasonNumber={season}
-                  initialEpisodeNumber={episode}
-                  initialSeconds={switched ? undefined : initialSeconds}
-                  backHref={backHref}
-                  onEpisodeChange={handlePlayerEpisodeChange}
+              {failure ? (
+                <PlaybackError
+                  providerName={provider.displayName}
+                  detail={failure.detail}
+                  onRetry={() => {
+                    // Retry at the episode currently playing, not the one the
+                    // frame was originally opened with — and at the position
+                    // already recorded for it.
+                    setEmbedTarget({
+                      season,
+                      episode,
+                      startAt: savedStartAt(season, episode),
+                    });
+                    setFailure(null);
+                    setReloadKey((k) => k + 1);
+                  }}
+                  onSwitch={
+                    manualAlternative
+                      ? () => selectProvider(manualAlternative.provider.id)
+                      : undefined
+                  }
+                  nextProviderName={manualAlternative?.provider.displayName}
+                />
+              ) : embedTarget && embedSrc ? (
+                <EmbedSurface
+                  provider={provider}
+                  src={embedSrc}
+                  title={`${provider.displayName} player — ${contextLabel}`}
+                  reloadKey={reloadKey}
+                  sandbox={embedSandbox}
+                  allowedOrigins={embedAllowedOrigins}
+                  mediaIds={embedMediaIds}
+                  mediaType={type === "movie" ? "movie" : "tv"}
+                  onProgress={(seconds, duration) => {
+                    // Belongs to the frame an episode switch is replacing.
+                    if (skipProgressRef.current) {
+                      skipProgressRef.current = false;
+                      return;
+                    }
+                    recorderRef.current?.report({ seconds, duration });
+                  }}
+                  onEpisode={handleProviderEpisode}
+                  onEnded={handleEnded}
+                  onFailure={handleFailure}
                 />
               ) : (
-                <>
-                  {failure ? (
-                    <PlaybackError
-                      providerName={provider.displayName}
-                      detail={failure.detail}
-                      onRetry={() => {
-                        // Retry at the episode currently playing, not the one the
-                        // frame was originally opened with — and at the position
-                        // already recorded for it.
-                        setEmbedTarget({
-                          season,
-                          episode,
-                          startAt: savedStartAt(season, episode),
-                        });
-                        setFailure(null);
-                        setReloadKey((k) => k + 1);
-                      }}
-                      onSwitch={
-                        manualAlternative
-                          ? () => selectProvider(manualAlternative.provider.id)
-                          : undefined
-                      }
-                      nextProviderName={manualAlternative?.provider.displayName}
-                    />
-                  ) : embedTarget && embedSrc ? (
-                    <EmbedSurface
-                      provider={provider}
-                      src={embedSrc}
-                      title={`${provider.displayName} player — ${contextLabel}`}
-                      reloadKey={reloadKey}
-                      sandbox={embedSandbox}
-                      allowedOrigins={embedAllowedOrigins}
-                      mediaIds={embedMediaIds}
-                      mediaType={type === "movie" ? "movie" : "tv"}
-                      onProgress={(seconds, duration) => {
-                        // Belongs to the frame an episode switch is replacing.
-                        if (skipProgressRef.current) {
-                          skipProgressRef.current = false;
-                          return;
-                        }
-                        recorderRef.current?.report({ seconds, duration });
-                      }}
-                      onEpisode={handleProviderEpisode}
-                      onEnded={handleEnded}
-                      onFailure={handleFailure}
-                    />
-                  ) : (
-                    // The saved position is read from the library store on the
-                    // client; the frame waits for that read so its very first
-                    // load already starts at the saved time.
-                    <PlaybackLoading providerName={provider.displayName} />
-                  )}
-                </>
+                // The saved position is read from the library store on the
+                // client; the frame waits for that read so its very first load
+                // already starts at the saved time.
+                <PlaybackLoading providerName={provider.displayName} />
               )}
             </div>
 
@@ -915,7 +817,7 @@ export default function PlaybackContainer({
                 onFullscreen={toggleStageFullscreen}
                 onNotPlaying={focusServerPanel}
                 onNextEpisode={
-                  !isNative && nextUp
+                  nextUp
                     ? () => selectEpisode(nextUp.season, nextUp.episode)
                     : undefined
                 }
@@ -1013,8 +915,7 @@ export default function PlaybackContainer({
       )}
 
       {/* TV watch page: the reference has no episode drawer/button — episode
-          selection happens from the series detail page, and the native player
-          keeps its own next-episode flow when it is the surface. */}
+          selection happens from the series detail page and the rail below. */}
     </div>
   );
 }

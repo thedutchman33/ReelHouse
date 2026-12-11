@@ -28,7 +28,6 @@ declare global {
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock("@/components/player/VideoPlayer", () => ({ default: () => null }));
 vi.mock("@/components/media/PosterImage", () => ({ default: () => null }));
 vi.mock("@/components/playback/WatchDock", () => ({ default: () => null }));
 vi.mock("@/components/playback/ServerPanel", () => ({ default: () => null }));
@@ -180,9 +179,7 @@ const plan: PlaybackPlan = {
         id: "provider-1",
         displayName: "Test Player",
         priority: 10,
-        surface: "embed",
         available: true,
-        isBuiltIn: false,
         capabilities: {
           // No provider-specific progress documentation: the bridge is what
           // makes this surface observable.
@@ -229,8 +226,6 @@ async function mount(
     type: "tv",
     media,
     detail: null,
-    overview: "",
-    runtime: 45,
     seasons: options.seasons ?? seasons,
     plan: options.plan ?? plan,
     initialSeasonNumber: 1,

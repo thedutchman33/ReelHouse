@@ -1,7 +1,6 @@
 import "server-only";
 
 import { isLiveMetadata } from "@/lib/tmdb";
-import { isDownloadConfigured, isSearchConfigured } from "@/lib/opensubtitles";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { describePlaybackSlots } from "@/lib/playback/registry";
 
@@ -23,10 +22,10 @@ import { describePlaybackSlots } from "@/lib/playback/registry";
 //     many entries are configured or enabled, never a name, URL or template.
 //
 // Why compose the existing helpers instead of re-reading process.env: each
-// feature already owns its config gate (tmdb.ts / opensubtitles.ts /
-// supabase/config.ts), so there is one source of truth per toggle and no way for
-// this file to disagree with the code that actually branches on the env var.
-// (This is also why the 9 feature env reads are NOT relocated here.)
+// feature already owns its config gate (tmdb.ts / supabase/config.ts), so there
+// is one source of truth per toggle and no way for this file to disagree with
+// the code that actually branches on the env var. (This is also why the feature
+// env reads are NOT relocated here.)
 // ---------------------------------------------------------------------------
 
 /** True when an optional env var is present and non-blank (whitespace ignored). */
@@ -37,10 +36,6 @@ function isSet(value: string | undefined): boolean {
 export interface ConfigStatus {
   /** Live TMDB metadata is on (else the built-in mock catalog). */
   metadata: boolean;
-  /** OpenSubtitles subtitle *search* is available (API key present). */
-  subtitleSearch: boolean;
-  /** OpenSubtitles subtitle *download* is available (API key + account creds). */
-  subtitleDownload: boolean;
   /** Supabase auth + persistence is on (else anonymous / localStorage local mode). */
   supabase: boolean;
   /**
@@ -74,8 +69,6 @@ export interface ConfigStatus {
 export function getConfigStatus(): ConfigStatus {
   return {
     metadata: isLiveMetadata(),
-    subtitleSearch: isSearchConfigured(),
-    subtitleDownload: isDownloadConfigured(),
     supabase: isSupabaseConfigured(),
     playback: describePlaybackSlots(),
     optionals: {

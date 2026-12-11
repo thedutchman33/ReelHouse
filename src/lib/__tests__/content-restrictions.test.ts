@@ -50,9 +50,8 @@ describe("restricted content", () => {
     }
   });
 
-  it("blocks the playback resolver, watch plan and Moctale snapshot", () => {
+  it("blocks the watch plan and Moctale snapshot", () => {
     for (const path of [
-      "/api/playback?type=movie&id=1286656",
       "/api/watch-plan?type=movie&id=1286656&s=1&e=1",
       "/api/moctale/snapshot?type=movie&id=1286656",
     ]) {
@@ -63,7 +62,6 @@ describe("restricted content", () => {
   it("leaves the same endpoints working for unrelated ids", () => {
     for (const path of [
       "/api/media/movie/603",
-      "/api/playback?type=movie&id=603",
       "/api/watch-plan?type=movie&id=603",
       "/api/moctale/snapshot?type=movie&id=603",
       "/api/media/tv/1286656",

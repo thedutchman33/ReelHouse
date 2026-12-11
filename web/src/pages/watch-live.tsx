@@ -3,12 +3,13 @@
 // ---------------------------------------------------------------------------
 import PlaybackContainer from "@/components/playback/PlaybackContainer";
 import { placeholderArt } from "@/lib/utils";
-import type { MediaSummary, PlaybackServer } from "@/types";
+import type { MediaSummary } from "@/types";
+import type { PlaybackPlan } from "@/lib/playback/types";
 import { useApi } from "../lib/api";
 import { usePageTitle } from "../lib/page-title";
 
 export function WatchLivePage({ kind }: { kind: "f1" | "cricket" }) {
-  const { data } = useApi<{ plan: { servers: PlaybackServer[] }; preconnect: string | null }>(
+  const { data } = useApi<{ plan: PlaybackPlan; preconnect: string | null }>(
     `/api/live-plan?kind=${kind}`
   );
 
@@ -48,7 +49,7 @@ export function WatchLivePage({ kind }: { kind: "f1" | "cricket" }) {
         type={kind}
         media={media}
         seasons={[]}
-        plan={data.plan as never}
+        plan={data.plan}
         backHref={`/${kind}`}
       />
     </>

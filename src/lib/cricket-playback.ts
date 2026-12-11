@@ -175,11 +175,9 @@ export function buildCricketPlaybackPlan(
       id: server.id,
       displayName: server.name,
       priority: server.priority,
-      surface: "embed",
       capabilities: CRICKET_CAPABILITIES,
       available: reason === null,
       ...(reason === null ? {} : { unavailableReason: reason }),
-      isBuiltIn: false,
     };
     providers.push(provider);
 

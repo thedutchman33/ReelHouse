@@ -355,11 +355,6 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=
 
 # Moctale community reviews and the trailer feed (server-side session cookie)
 MOCTALE_COOKIE=
-
-# Subtitle search, plus download with the two credentials
-OPENSUBTITLES_API_KEY=
-OPENSUBTITLES_USERNAME=
-OPENSUBTITLES_PASSWORD=
 ```
 
 Each block is independent. Apply `supabase/migrations/0001_init.sql` for the schema and RLS. Behind a proxy or CDN, set `SITE_URL` — see [`docs/deployment.md`](docs/deployment.md). `MOCTALE_COOKIE` must be the entire `Cookie` request header from a signed-in `www.moctale.in` request, never a single cookie value; it stays server-side.

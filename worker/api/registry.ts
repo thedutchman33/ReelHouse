@@ -49,7 +49,6 @@ function asModule(module: unknown): HandlerModule {
 
 import * as browse from "../../src/app/api/browse/route";
 import * as continueWatchingNext from "../../src/app/api/continue-watching/next/route";
-import * as playback from "../../src/app/api/playback/route";
 import * as history from "../../src/app/api/history/route";
 import * as progress from "../../src/app/api/progress/route";
 import * as feed from "../../src/app/api/feed/route";
@@ -68,8 +67,6 @@ import * as f1LapsLed from "../../src/app/api/f1/laps-led/route";
 import * as f1Standings from "../../src/app/api/f1/standings/route";
 import * as f1Telemetry from "../../src/app/api/f1/telemetry/route";
 import * as f1Results from "../../src/app/api/f1/results/route";
-import * as subtitlesSearch from "../../src/app/api/subtitles/search/route";
-import * as subtitlesDownload from "../../src/app/api/subtitles/download/route";
 import * as watchlist from "../../src/app/api/watchlist/route";
 import * as trackingEvents from "../../src/app/api/tracking/events/route";
 import * as trackingUpcoming from "../../src/app/api/tracking/upcoming/route";
@@ -92,7 +89,6 @@ export interface RouteEntry {
 const MODULES: Array<[string, unknown]> = [
   ["/api/browse", browse],
   ["/api/continue-watching/next", continueWatchingNext],
-  ["/api/playback", playback],
   ["/api/history", history],
   ["/api/progress", progress],
   ["/api/feed", feed],
@@ -111,8 +107,6 @@ const MODULES: Array<[string, unknown]> = [
   ["/api/f1/standings", f1Standings],
   ["/api/f1/telemetry", f1Telemetry],
   ["/api/f1/results", f1Results],
-  ["/api/subtitles/search", subtitlesSearch],
-  ["/api/subtitles/download", subtitlesDownload],
   ["/api/watchlist", watchlist],
   ["/api/tracking/events", trackingEvents],
   ["/api/tracking/upcoming", trackingUpcoming],

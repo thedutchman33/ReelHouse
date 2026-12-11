@@ -79,8 +79,8 @@ export default async function WatchPage({
   }
 
   // Every provider that could serve this title, priority-ordered. The container
-  // renders whichever one is selected; with no provider configured that is
-  // Reelhouse's own built-in player surface, exactly as before.
+  // frames whichever one is selected; with no provider configured the watch page
+  // shows its unavailable state.
   // Anime: providers split by id space — AniList-based ({anilistId}) always
   // play; TMDB-based ones ({tmdbId}) need the resolved TMDB match, and anime
   // FILMS ride the provider movie endpoints with the TMDB movie id. Chain
@@ -102,8 +102,6 @@ export default async function WatchPage({
       type={type}
       media={summary}
       detail={media}
-      overview={media.overview}
-      runtime={media.runtime}
       seasons={seasons}
       plan={plan}
       initialSeasonNumber={seasonNum}

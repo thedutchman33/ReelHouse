@@ -56,20 +56,16 @@ export function playableCandidates(
 }
 
 /**
- * Playable candidates the user can be switched TO — i.e. actual providers.
+ * Playable candidates the user can be switched TO.
  *
- * The built-in surface is excluded: it is not an external provider, it is not
- * offered in the selector, and Reelhouse must not silently "switch" a viewer onto
- * it. It stays available as the initial/only surface when nothing is configured,
- * which is what keeps playback working with an empty environment.
+ * Every playable candidate is an external provider, so this is exactly the set
+ * the selector lists and the set automatic fallback may draw from.
  */
 export function switchableCandidates(
   candidates: PlaybackCandidate[],
   mediaType: MediaType
 ): PlaybackCandidate[] {
-  return playableCandidates(candidates, mediaType).filter(
-    (c) => !c.provider.isBuiltIn
-  );
+  return playableCandidates(candidates, mediaType);
 }
 
 /**
@@ -119,8 +115,7 @@ export function canAutoFallback(provider: ProviderDescriptor): boolean {
  *
  * Returns null when auto-fallback is not permitted for the failed provider, when
  * every candidate has already been attempted, or when nothing else can play —
- * which is what stops fallback from looping. The built-in surface is never a
- * fallback target (see switchableCandidates).
+ * which is what stops fallback from looping.
  */
 export function selectFallbackCandidate(
   candidates: PlaybackCandidate[],

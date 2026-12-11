@@ -196,12 +196,11 @@ Both implement: live → within 30-min grace → next upcoming → latest comple
 
 **Impact:** divergent hero/badge after a refresh (server has scorecard `endedAt`; client has observed end times). **Plan:** extract the ordering into one pure function that takes an `endedAt(match) => number | null` resolver; keep the two storage adapters thin. **Risk:** medium — the two end-time sources are genuinely different; write a shared table test with fixtures before refactoring.
 
-### 2.4 Two `ServerPanel` components (P2, review before touching)
+### 2.4 Two `ServerPanel` components (RESOLVED — native player removed)
 
-- `src/components/playback/ServerPanel.tsx` — provider picker, Cloudflare speed test, reachability probes; rendered by `PlaybackContainer.tsx:598`.
-- `src/components/player/ServerPanel.tsx` — mock playable-server cards with favourites; rendered through `VideoPlayer` → `PlayerSettings` (`VideoPlayer.tsx:724`).
+This was the review's clearest duplication: `src/components/playback/ServerPanel.tsx` (provider picker) and `src/components/player/ServerPanel.tsx` (mock server cards rendered through `VideoPlayer`), with two data models (`ProviderDescriptor` vs `PlaybackServer`).
 
-**Why it is a smell:** the same watch page can show two different “choose a server” UIs with different data models (`ProviderDescriptor` vs `PlaybackServer`). **Plan:** decide which surface owns server selection (the provider panel is the real one; the built-in player is the fallback surface). If the built-in player remains, extract the card/row presentation and keep the data adapters separate. **Risk:** medium; this is user-facing playback UX, not dead code. Do not delete either without exercising `/watch/[type]/[id]` in both native and embed modes.
+**Resolution:** the native player, its player components and `PlaybackServer`/`VideoSource` were removed. Playback is provider-only, so `src/components/playback/ServerPanel.tsx` is the single server UI and `ProviderDescriptor` the single model.
 
 ### 2.5 Route-handler boilerplate (P2, ~100 LOC)
 
@@ -314,7 +313,6 @@ All three mount in the same page tree. The response is `Cache-Control: public, s
 3. **Make cache headers honest.** `s-maxage` without `max-age` means “CDN only”; on a single Node deployment every navbar poll reaches the route. Add `max-age` where data tolerates it, or add in-process memoization for composed feeds (`/api/live`, `/api/f1/schedule`).
 4. **Commit in slices.** Suggested order: (a) shared libs/data providers, (b) API routes, (c) UI, (d) docs/scripts. That makes the generated-JSON decision explicit and gives CI a chance to run before more code lands on top.
 5. **Normalize the per-section API error contract.** `{ error: "cricket_data_unavailable" }`, `{ error: "f1_weekend_unavailable" }`, `{ error: "bad_meeting" }` etc. are stringly typed; a shared `ApiErrorCode` union + one response helper makes the client handling predictable.
-6. **Document the “provider vs built-in player” boundary.** The two `ServerPanel`s and two server models are the main place where a future contributor can add a third variant by accident.
 
 ---
 

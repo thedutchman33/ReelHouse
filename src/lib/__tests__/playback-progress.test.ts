@@ -57,7 +57,6 @@ describe("shouldRecordProgress", () => {
     id: "p",
     displayName: "P",
     priority: 1,
-    surface: "embed",
     capabilities: {
       canReportProgress: false,
       canReportFailure: false,
@@ -65,7 +64,6 @@ describe("shouldRecordProgress", () => {
       ...caps,
     },
     available: true,
-    isBuiltIn: false,
   });
 
   it("records only for a provider that documents progress events", () => {

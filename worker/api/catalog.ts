@@ -240,7 +240,6 @@ export function health(
         tmdb: Boolean(process.env.TMDB_API_KEY?.trim()),
         supabase: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()),
         moctale: Boolean(process.env.MOCTALE_COOKIE?.trim()),
-        opensubtitles: Boolean(process.env.OPENSUBTITLES_API_KEY?.trim()),
       },
       // Deployment diagnostics, not secrets: is the rate-limit binding present,
       // and does the request carry the client IP the limiter keys on?

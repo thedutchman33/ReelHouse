@@ -238,9 +238,8 @@ export function saveProgress(input: {
  * Record that playback STARTED for a title/episode, before any position or
  * duration is known.
  *
- * Every playback surface calls this, which is what makes watch history
- * provider-independent: the built-in player calls it on its first `play`, and the
- * playback container calls it when an external provider's player takes over. An
+ * The playback container calls this when an external provider's player takes
+ * over, which is what makes watch history provider-independent. An
  * embed provider only ever reports a position if it documents progress events, so
  * without this nothing would create the entry at all (see
  * `createProgressRecorder`, which is deliberately inert for such providers).

@@ -18,9 +18,9 @@ import type { MediaSummary } from "@/types";
 // Watch history / Continue Watching regression suite.
 //
 // The bug this pins down: nothing wrote a history entry when playback STARTED.
-// The only writers were the built-in player's throttled progress save and the
-// embed progress recorder — and the recorder is deliberately inert for a provider
-// without documented progress events, so such a title was never recorded at all.
+// The only writer was the embed progress recorder — and it is deliberately inert
+// for a provider without documented progress events, so such a title was never
+// recorded at all.
 // A title started and stopped before finishing therefore went missing from Watch
 // History / Continue Watching.
 //
@@ -175,7 +175,7 @@ describe("completed titles", () => {
 
 describe("provider independence", () => {
   it("switching provider mid-title does not create a duplicate history entry", async () => {
-    // Built-in surface marks the start, then reports progress.
+    // The container marks the start, then the provider reports progress.
     markPlaybackStarted({ media: show, episode: s2e5 });
     saveProgress({ media: show, episode: s2e5, position: 300, duration: 2700 });
 

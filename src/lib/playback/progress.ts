@@ -18,12 +18,11 @@ import type { ProviderDescriptor } from "./types";
 // network (src/lib/__tests__/playback-progress.test.ts). The defaults are the
 // real library functions, which are NOT modified by this milestone.
 //
-// Note: the built-in native/mock surface (the existing custom VideoPlayer)
-// continues to persist progress itself, exactly as before — this recorder is for
-// `embed` providers, whose player Reelhouse does not own.
+// Every surface is an external `embed` provider, whose player Reelhouse does not
+// own: only what the provider actually reports is ever written.
 // ---------------------------------------------------------------------------
 
-/** Matches the existing custom player's cadence, so both surfaces feel alike. */
+/** Write cadence for a live position report. */
 export const PROGRESS_SAVE_INTERVAL_MS = 5000;
 
 export interface ProgressTarget {

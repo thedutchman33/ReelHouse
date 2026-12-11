@@ -23,9 +23,6 @@ a mock catalog with `localStorage`, no setup required. Keep real values in
 | `TMDB_API_KEY` | Live metadata | Server-only. Blank → mock catalog. v3 key or v4 token. |
 | `TMDB_API_BASE` | TMDB host override | Optional; set `https://api.tmdb.org/3` if your ISP blocks the default. |
 | `TMDB_IMAGE_BASE` | TMDB image base | Optional; rarely changed. |
-| `OPENSUBTITLES_API_KEY` | Subtitle **search** | Server-only. Blank → search UI shows "not configured". |
-| `OPENSUBTITLES_USERNAME` / `OPENSUBTITLES_PASSWORD` | Subtitle **download** | Server-only. Counts against a daily per-account quota. |
-| `OPENSUBTITLES_APP_NAME` | User-Agent | Optional; defaults to `Reelhouse v1.0`. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Auth + persistence | Browser-exposed by design. Blank → anonymous `localStorage` mode. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Auth + persistence | Browser-safe (protected by RLS). |
 | `SUPABASE_SERVICE_ROLE_KEY` | Privileged server tasks | Server-only, optional. **Bypasses RLS — never set as `NEXT_PUBLIC_`.** |
@@ -128,7 +125,7 @@ be scoped per branch, which is what you want when a preview branch has its own U
 the build writes it into `.env.production` for Next.js to load at server start:
 
 ```yaml
-- env | grep -e SITE_URL -e TMDB_API_KEY -e TMDB_API_BASE -e NEXT_PUBLIC_ -e OPENSUBTITLES_ >> .env.production
+- env | grep -e SITE_URL -e TMDB_API_KEY -e TMDB_API_BASE -e NEXT_PUBLIC_ >> .env.production
 ```
 
 Step (b) is the one that is easy to miss, and skipping it fails **silently**: the

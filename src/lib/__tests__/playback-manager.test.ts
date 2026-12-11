@@ -19,23 +19,17 @@ import {
   slotUnavailableReason,
   templateFor,
 } from "@/lib/playback/registry";
-import {
-  BUILT_IN_PLAYER_ID,
-  buildBuiltInCandidate,
-} from "@/lib/playback/builtin";
 import { getPlaybackPlan } from "@/lib/providers";
 import type {
   PlaybackCandidate,
   ProviderCapabilities,
   ProviderDescriptor,
 } from "@/lib/playback/types";
-import type { PlaybackServer } from "@/types";
 
 // ---------------------------------------------------------------------------
 // Provider architecture tests. Every rule (catalogue normalization, priority,
 // enable/disable, manual switching, fallback, movie/TV configuration) is
-// verified against the checked-in catalogue, synthetic fixture entries, the
-// built-in surface, and in-test provider fixtures.
+// verified against the checked-in catalogue and in-test provider fixtures.
 //
 // `server-only` is aliased to a stub by vitest.config.mts, so the server-side
 // registry and provider modules are importable here.
@@ -57,10 +51,8 @@ function provider(
     id,
     displayName: id,
     priority,
-    surface: "embed",
     capabilities: CAPS(),
     available: true,
-    isBuiltIn: false,
     ...over,
   };
 }
@@ -425,79 +417,18 @@ describe("isSafePlayerUrlTemplate", () => {
   });
 });
 
-// --------------------------- built-in base surface --------------------------
-
-const SERVER: PlaybackServer = {
-  id: "aurora",
-  name: "Aurora",
-  audioLabel: "Original audio",
-  countryCode: "US",
-  qualityLabel: "1080p",
-  source: {
-    playbackUrl: "/media/big-buck-bunny.mp4",
-    type: "mp4",
-    sourceLabel: "Licensed sample",
-    isSample: true,
-  },
-};
-
-describe("built-in playback surface", () => {
-  it("is a native surface flagged as built-in, not a provider", () => {
-    const builtIn = buildBuiltInCandidate({ servers: [SERVER] });
-    expect(builtIn.provider.id).toBe(BUILT_IN_PLAYER_ID);
-    expect(builtIn.surface.kind).toBe("native");
-    expect(builtIn.provider.isBuiltIn).toBe(true);
-    expect(builtIn.provider.available).toBe(true);
-  });
-
-  it("plays when it is the only candidate", () => {
-    const cands = [buildBuiltInCandidate({ servers: [SERVER] })];
-    expect(selectInitialCandidate(cands, "movie")?.provider.id).toBe(
-      BUILT_IN_PLAYER_ID
-    );
-    expect(selectInitialCandidate(cands, "tv")?.provider.id).toBe(
-      BUILT_IN_PLAYER_ID
-    );
-  });
-
-  it("yields to any configured provider, whose priority is far lower", () => {
-    const cands = [
-      buildBuiltInCandidate({ servers: [SERVER] }),
-      candidate(provider("provider-5", 50)),
-    ];
-    expect(selectInitialCandidate(cands, "movie")?.provider.id).toBe("provider-5");
-  });
-
-  it("is unavailable when there is no playable source", () => {
-    const builtIn = buildBuiltInCandidate({ servers: [] });
-    expect(builtIn.provider.available).toBe(false);
-    expect(builtIn.provider.unavailableReason).toBe("No playable source");
-    expect(selectInitialCandidate([builtIn], "movie")).toBeNull();
-  });
-
-  it("is never auto-switched away from (it reports no failures)", () => {
-    const cands = [
-      buildBuiltInCandidate({ servers: [SERVER] }),
-      candidate(provider("provider-1", 10)),
-    ];
-    expect(canAutoFallback(cands[0].provider)).toBe(false);
-    expect(selectFallbackCandidate(cands, "movie", BUILT_IN_PLAYER_ID)).toBeNull();
-  });
-});
-
 // ------------------------------ switch targets ------------------------------
 
 describe("switchable candidates", () => {
-  it("offers configured providers but never the built-in surface", () => {
+  it("offers every playable provider", () => {
     const cands = [
-      buildBuiltInCandidate({ servers: [SERVER] }),
       candidate(provider("provider-1", 10)),
       candidate(provider("provider-2", 20)),
+      candidate(provider("provider-3", 30, { available: false })),
     ];
     expect(playableCandidates(cands, "movie").map((c) => c.provider.id)).toEqual([
       "provider-1",
       "provider-2",
-      BUILT_IN_PLAYER_ID,
     ]);
     expect(switchableCandidates(cands, "movie").map((c) => c.provider.id)).toEqual([
       "provider-1",
@@ -505,37 +436,43 @@ describe("switchable candidates", () => {
     ]);
   });
 
-  it("is empty when only the built-in surface can play", () => {
-    const cands = [buildBuiltInCandidate({ servers: [SERVER] })];
+  it("is empty when no provider can play the media type", () => {
+    const cands = [
+      candidate(
+        provider("provider-1", 10, {
+          capabilities: CAPS({ supportedMediaTypes: ["tv"] }),
+        })
+      ),
+      candidate(provider("provider-2", 20, { available: false })),
+    ];
     expect(switchableCandidates(cands, "movie")).toEqual([]);
   });
 
-  it("does not fall back onto the built-in surface", () => {
+  it("falls back between providers, skipping disabled ones", () => {
     const cands = [
-      buildBuiltInCandidate({ servers: [SERVER] }),
-      candidate(provider("provider-1", 10, { capabilities: CAPS({ canReportFailure: true }) })),
-    ];
-    // provider-1 reports failures, but the only thing left is the built-in
-    // surface — so there is nothing to switch to and the error surfaces instead.
-    expect(selectFallbackCandidate(cands, "movie", "provider-1")).toBeNull();
-  });
-
-  it("falls back between providers, skipping the built-in surface", () => {
-    const cands = [
-      buildBuiltInCandidate({ servers: [SERVER] }),
       candidate(provider("provider-1", 10, { capabilities: CAPS({ canReportFailure: true }) })),
       candidate(provider("provider-2", 20)),
+      candidate(provider("provider-3", 30, { available: false })),
     ];
     expect(
       selectFallbackCandidate(cands, "movie", "provider-1")?.provider.id
     ).toBe("provider-2");
+  });
+
+  it("does not fall back when the failing provider cannot report failures", () => {
+    const cands = [
+      candidate(provider("provider-1", 10)),
+      candidate(provider("provider-2", 20)),
+    ];
+    expect(canAutoFallback(cands[0].provider)).toBe(false);
+    expect(selectFallbackCandidate(cands, "movie", "provider-1")).toBeNull();
   });
 });
 
 // ------------------------------ end-to-end plan -----------------------------
 
 describe("getPlaybackPlan", () => {
-  it("lists every movie-capable provider from the catalogue, built-in last", async () => {
+  it("lists every movie-capable provider from the catalogue", async () => {
     const plan = await getPlaybackPlan("movie", 603);
     expect(plan.providers.map((p) => p.id)).toEqual([
       "provider-5", // VidBolt      priority 10
@@ -554,11 +491,9 @@ describe("getPlaybackPlan", () => {
     ]);
     // VidReal publishes no movie endpoint, so it must not appear at all.
     expect(plan.providers.some((p) => p.id === "provider-8")).toBe(false);
-    expect(plan.providers.some((p) => p.isBuiltIn)).toBe(false);
-    // The built-in sample surface is a candidate, just never an advertised one.
-    expect(plan.candidates[plan.candidates.length - 1].provider.id).toBe(
-      BUILT_IN_PLAYER_ID
-    );
+    // Every playable candidate is one of those providers — nothing else plays.
+    expect(plan.candidates).toHaveLength(plan.providers.length);
+    expect(plan.candidates.every((c) => c.surface.kind === "embed")).toBe(true);
     expect(selectInitialCandidate(plan.candidates, "movie")?.provider.id).toBe(
       "provider-5"
     );
@@ -608,8 +543,8 @@ describe("getPlaybackPlan", () => {
     const cineverse = plan.providers.find((p) => p.id === "provider-12");
     expect(cineverse?.available).toBe(false);
     expect(cineverse?.unavailableReason).toMatch(/tmdb/i);
-    // Anime has no bundled sample surface.
-    expect(plan.candidates.every((c) => !c.provider.isBuiltIn)).toBe(true);
+    // Every candidate anime can play on is an external embed.
+    expect(plan.candidates.every((c) => c.surface.kind === "embed")).toBe(true);
   });
 
   it("rides the movie endpoint for an anime film with a TMDB match", async () => {
@@ -627,5 +562,51 @@ describe("getPlaybackPlan", () => {
         episode: 1,
       })
     ).toBe("https://vidy.st/movie/508883?autoplay=true&overlay=true");
+  });
+});
+
+// ------------------------- provider-only selection -------------------------
+// The native surface is gone: every plan must be playable on an external
+// provider, and selection/fallback must keep working without a built-in
+// candidate to fall back to.
+
+describe("provider-only playback selection", () => {
+  it("never produces a non-embed surface", async () => {
+    for (const type of ["movie", "tv", "anime"] as const) {
+      const plan = await getPlaybackPlan(type, 603, 1, 1, {
+        animeMovie: false,
+        animeTmdbId: null,
+      });
+      expect(plan.candidates.length).toBeGreaterThan(0);
+      expect(plan.candidates.every((c) => c.surface.kind === "embed")).toBe(true);
+      expect(
+        plan.candidates.every((c) =>
+          c.provider.capabilities.supportedMediaTypes.includes(type)
+        )
+      ).toBe(true);
+    }
+  });
+
+  it("starts on the highest-priority provider and falls back down the list", async () => {
+    const plan = await getPlaybackPlan("movie", 603);
+    const initial = selectInitialCandidate(plan.candidates, "movie");
+    expect(initial?.provider.id).toBe("provider-5");
+
+    // The catalogue leaves failure reporting off; simulate a provider whose
+    // documented failure signal IS available, which is the only gate on fallback.
+    const cands = plan.candidates.map((c) =>
+      c.provider.id === "provider-5"
+        ? {
+            ...c,
+            provider: {
+              ...c.provider,
+              capabilities: { ...c.provider.capabilities, canReportFailure: true },
+            },
+          }
+        : c
+    );
+    const fallback = selectFallbackCandidate(cands, "movie", "provider-5");
+    expect(fallback?.provider.id).toBe("provider-7");
+    expect(fallback?.surface.kind).toBe("embed");
   });
 });
