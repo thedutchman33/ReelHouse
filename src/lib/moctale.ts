@@ -1,9 +1,9 @@
 import type { Media } from "@/types";
 
 // Moctale publishes title pages at /content/<title-slug>-<year>. The cards on
-// Reelhouse use only numbers and reviews that are present in that public page
-// payload. There is no local preview or inferred rating here: if the page is
-// missing, the parser returns null and every Moctale surface stays hidden.
+// Reelhouse use only the numbers present in that public page payload. There is
+// no local preview or inferred rating here: if the page is missing, the parser
+// returns null and every Moctale surface stays hidden.
 
 export type MoctaleMeterKey = "skip" | "timepass" | "go-for-it" | "perfection";
 
@@ -21,18 +21,6 @@ export interface MoctaleMeterBucket {
   percent: number;
   color: string;
   votes: number;
-}
-
-export interface MoctaleReview {
-  id: string;
-  name: string;
-  username: string;
-  avatarUrl?: string;
-  age: string;
-  verdict: string;
-  verdictColor: string;
-  text: string;
-  likes: number;
 }
 
 export interface MoctaleEvent {
@@ -72,15 +60,7 @@ export interface MoctaleSnapshot {
     buckets: MoctaleMeterBucket[];
     totalVotes: number;
   };
-  /** The three most-liked reviews published on the title page. */
-  reviews: MoctaleReview[];
-  /**
-   * True when Moctale only served its signed-out review placeholder (a blurred
-   * block of demo reviewers plus a "Create an account" overlay). Those demo
-   * cards are Moctale's own, carry the same names and templated text on every
-   * title, and must never be shown as real community reviews.
-   */
-  reviewsLocked: boolean;
+
 }
 
 const MOCTALE_ORIGIN = "https://www.moctale.in";
@@ -302,18 +282,6 @@ export function castOverlap(
   }).length;
 }
 
-/**
- * Moctale's signed-out reviews block is a blurred demo list with the same
- * names and templated text on every title. Treat it as "locked", never as
- * community reviews.
- */
-const LOCKED_REVIEWS_PATTERN =
-  /create an account to see reviews|sign in to see reviews|log in to see reviews|\/avatars\/avatar\d+\.webp/i;
-
-export function hasLockedReviews(html: string): boolean {
-  return LOCKED_REVIEWS_PATTERN.test(html);
-}
-
 /** Word tokens used to shortlist Moctale sitemap slugs for a title. */
 export function moctaleTitleTokens(title: string): string[] {
   const stop = new Set(["the", "a", "an", "and", "of", "in", "on"]);
@@ -365,201 +333,6 @@ function parseGenres(segment: string): MoctaleGenre[] {
   }
 }
 
-function parseReviews(html: string): MoctaleReview[] {
-  // Every review card on the public page starts with this exact wrapper. The
-  // data is blurred for signed-out readers but still present in the HTML.
-  const marker =
-    '<div class="flex flex-col gap-2 pb-3 border-b border-white/5">';
-  const pieces = html.split(marker).slice(1);
-  const reviews: MoctaleReview[] = [];
-
-  for (const [index, piece] of pieces.entries()) {
-    const name = piece.match(
-      /<span class="text-xs font-semibold text-\[#E2E2E2\]">([^<]+)<\/span>/
-    )?.[1];
-    const meta = piece.match(
-      /<span class="text-\[10px\] text-\[#8A8A93\]">@([^<]+)<!-- --> • <!-- -->([^<]+)<\/span>/
-    );
-    const verdict = piece.match(
-      /style="background-color:([^"]+)"[^>]*>([^<]+)<\/div>/
-    );
-    const body = piece.match(
-      /<p class="text-xs text-\[#CCCCCC\] leading-relaxed line-clamp-2">([\s\S]*?)<\/p>/
-    )?.[1];
-    const avatar = piece.match(
-      /<img src="([^"]+)" alt="" class="w-full h-full object-cover"\/>/
-    )?.[1];
-    const likes = piece.match(
-      /<span>❤️ <!-- -->([\d,]+)<!-- --> Likes<\/span>/
-    )?.[1];
-
-    if (!name || !meta || !verdict || !body) continue;
-
-    const username = decodeHtml(meta[1]).trim();
-    const avatarUrl = avatar
-      ? avatar.startsWith("http")
-        ? avatar
-        : `${MOCTALE_ORIGIN}${avatar}`
-      : undefined;
-
-    reviews.push({
-      id: `${username}-${index}`,
-      name: decodeHtml(name).trim(),
-      username,
-      avatarUrl,
-      age: decodeHtml(meta[2]).trim(),
-      verdict: decodeHtml(verdict[2]).trim(),
-      verdictColor: verdict[1],
-      text: decodeHtml(body.replace(/<[^>]+>/g, "")).trim(),
-      likes: Number((likes ?? "0").replace(/,/g, "")),
-    });
-  }
-
-  return reviews.sort((a, b) => b.likes - a.likes).slice(0, 3);
-}
-
-/** Normalize an API verdict (`GO_FOR_IT`, `go-for-it`, …) to its display form. */
-function verdictMeta(raw: string): { label: string; color: string } {
-  const key = raw
-    .toLowerCase()
-    .replace(/[^a-z]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  const meta: Record<string, { label: string; color: string }> = {
-    skip: { label: "Skip", color: "#fe647e" },
-    negative: { label: "Skip", color: "#fe647e" },
-    timepass: { label: "Timepass", color: "#fcb700" },
-    "time-pass": { label: "Timepass", color: "#fcb700" },
-    neutral: { label: "Timepass", color: "#fcb700" },
-    "go-for-it": { label: "Go for it", color: "#00d391" },
-    positive: { label: "Go for it", color: "#00d391" },
-    perfection: { label: "Perfection", color: "#B048FF" },
-    perfect: { label: "Perfection", color: "#B048FF" },
-  };
-  return meta[key] ?? { label: raw, color: "#C6C6C6" };
-}
-
-function reviewText(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim()
-    ? decodeHtml(value).trim()
-    : undefined;
-}
-
-function reviewCount(value: unknown): number {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return Math.max(0, Math.round(value));
-  }
-  if (typeof value === "string") {
-    const parsed = Number(value.replace(/,/g, ""));
-    if (Number.isFinite(parsed)) return Math.max(0, Math.round(parsed));
-  }
-  return 0;
-}
-
-/** Human relative time for an API `created_at`; passes labels through. */
-function reviewAge(value: unknown): string {
-  if (typeof value !== "string" || !value.trim()) return "";
-  const timestamp = Date.parse(value);
-  if (!Number.isFinite(timestamp)) return value.trim();
-  const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60_000));
-  if (minutes < 60) return minutes <= 1 ? "just now" : `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
-  if (days < 30) {
-    const weeks = Math.floor(days / 7);
-    return `${weeks} week${weeks === 1 ? "" : "s"} ago`;
-  }
-  if (days < 365) {
-    const months = Math.floor(days / 30);
-    return `${months} month${months === 1 ? "" : "s"} ago`;
-  }
-  const years = Math.floor(days / 365);
-  return `${years} year${years === 1 ? "" : "s"} ago`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function reviewRecords(payload: unknown): Record<string, unknown>[] {
-  if (Array.isArray(payload)) return payload.filter(isRecord);
-  if (!isRecord(payload)) return [];
-  for (const key of ["data", "reviews", "top_10_reviews", "results"]) {
-    const value = payload[key];
-    if (Array.isArray(value)) return value.filter(isRecord);
-    if (isRecord(value) && Array.isArray(value.reviews))
-      return value.reviews.filter(isRecord);
-  }
-  return [];
-}
-
-/**
- * Map Moctale's member-only review API payload to the three most-liked
- * reviews the card shows. The endpoint returns `{ data }` (or
- * `{ top_10_reviews }` from the summary fallback); field names are read
- * tolerantly because the API is internal.
- */
-export function parseMoctaleReviewPayload(payload: unknown): MoctaleReview[] {
-  const reviews: MoctaleReview[] = [];
-
-  reviewRecords(payload).forEach((record, index) => {
-    const user = isRecord(record.user) ? record.user : {};
-    const username =
-      reviewText(user.username) ?? reviewText(record.username) ?? "";
-    const name =
-      [reviewText(user.first_name), reviewText(user.last_name)]
-        .filter(Boolean)
-        .join(" ") ||
-      reviewText(user.name) ||
-      reviewText(record.name) ||
-      username;
-    const body =
-      reviewText(record.text) ??
-      reviewText(record.review_text) ??
-      reviewText(record.content) ??
-      reviewText(record.body);
-    if (!name || !body) return;
-    if (/create an account to see reviews/i.test(body)) return;
-
-    const verdictRaw =
-      reviewText(record.verdict) ??
-      reviewText(record.verdict_label) ??
-      "Timepass";
-    const verdict = verdictMeta(verdictRaw);
-    const avatarRaw =
-      reviewText(user.photo_thumbnail) ??
-      reviewText(user.avatar) ??
-      reviewText(user.avatar_url) ??
-      reviewText(user.photo_url);
-    const id = record.id ?? record.review_id ?? record.uuid;
-
-    reviews.push({
-      id: String(id ?? `${username || name}-${index}`),
-      name,
-      username: username || name.toLowerCase().replace(/\s+/g, ""),
-      avatarUrl: avatarRaw
-        ? avatarRaw.startsWith("http")
-          ? avatarRaw
-          : `${MOCTALE_ORIGIN}${
-              avatarRaw.startsWith("/") ? "" : "/"
-            }${avatarRaw}`
-        : undefined,
-      age: reviewAge(
-        record.created_at ?? record.createdAt ?? record.time ?? record.age
-      ),
-      verdict: verdict.label,
-      verdictColor: verdict.color,
-      text: body.replace(/<[^>]+>/g, "").trim(),
-      likes: reviewCount(
-        record.like_count ?? record.likes_count ?? record.likes ?? record.total_likes
-      ),
-    });
-  });
-
-  return reviews.sort((a, b) => b.likes - a.likes).slice(0, 3);
-}
-
 /**
  * Parse one public Moctale title page. Returns null when the page is absent,
  * belongs to a different title/year, or has no community votes to show.
@@ -601,7 +374,7 @@ export function parseMoctalePage(
 
   // Some titles (new releases especially) have meter votes but no genre
   // percentages yet. That is still a real Moctale page: keep the snapshot and
-  // let the UI hide the Vibe Chart while showing the meter and reviews.
+  // let the UI hide the Vibe Chart while showing the meter.
   const genres = parseGenres(segment);
   const events = parseEvents(segment);
   const videos = parseVideos(segment);
@@ -661,11 +434,6 @@ export function parseMoctalePage(
     color: genre.color,
   }));
 
-  // Moctale only shows real reviews to signed-in members. Its public pages
-  // carry a blurred demo list instead, so those cards are dropped rather than
-  // presented as community reviews.
-  const reviewsLocked = hasLockedReviews(html);
-
   return {
     url,
     similarUrl: `${url}/similar-vibe`,
@@ -681,7 +449,5 @@ export function parseMoctalePage(
       buckets,
       totalVotes,
     },
-    reviews: reviewsLocked ? [] : parseReviews(html),
-    reviewsLocked,
   };
 }

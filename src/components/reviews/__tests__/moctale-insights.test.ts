@@ -63,39 +63,6 @@ const SNAPSHOT: MoctaleSnapshot = {
     ],
     totalVotes: 32479,
   },
-  reviewsLocked: false,
-  reviews: [
-    {
-      id: "aarav-1",
-      name: "Aarav Sharma",
-      username: "aarav_cinema",
-      age: "2 days ago",
-      verdict: "Perfection",
-      verdictColor: "#B048FF",
-      text: "A web-swinging crowd pleaser.",
-      likes: 42,
-    },
-    {
-      id: "priya-2",
-      name: "Priya Patel",
-      username: "priya_reviews",
-      age: "5 days ago",
-      verdict: "Go For It",
-      verdictColor: "#00d391",
-      text: "The chemistry is the whole movie.",
-      likes: 29,
-    },
-    {
-      id: "rohan-3",
-      name: "Rohan Mehta",
-      username: "rohan_m",
-      age: "1 week ago",
-      verdict: "Timepass",
-      verdictColor: "#fcb700",
-      text: "Fun while it lasts.",
-      likes: 14,
-    },
-  ],
 };
 
 describe("MoctaleInsights", () => {
@@ -215,23 +182,6 @@ describe("MoctaleInsights", () => {
     expect(container.textContent).toContain("19423/32479 Votes");
   });
 
-  it("never renders reviews, a demo list or a members-only redirect", () => {
-    act(() => {
-      root.render(
-        createElement(MoctaleInsights, {
-          snapshot: { ...SNAPSHOT, reviews: [], reviewsLocked: true },
-        })
-      );
-    });
-
-    expect(container.textContent).toContain("Moctale Meter");
-    expect(container.textContent).not.toContain("Top Reviews");
-    expect(container.textContent).not.toContain("No community reviews yet");
-    expect(container.textContent).not.toContain("Read reviews on Moctale");
-    expect(container.textContent).not.toContain("Aarav Sharma");
-    expect(container.querySelector("li")).toBeNull();
-  });
-
   it("renders nothing when Moctale has no matching page", () => {
     act(() => {
       root.render(createElement(MoctaleInsights, { snapshot: null }));
@@ -247,7 +197,6 @@ describe("MoctaleInsights", () => {
           snapshot: {
             ...SNAPSHOT,
             meter: { ...SNAPSHOT.meter, totalVotes: 0 },
-            reviews: [],
           },
         })
       );

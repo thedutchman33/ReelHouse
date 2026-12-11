@@ -54,8 +54,6 @@ const MOCTALE: MoctaleSnapshot = {
     buckets: [],
     totalVotes: 10,
   },
-  reviews: [],
-  reviewsLocked: false,
 };
 
 const MEDIA: Media = {

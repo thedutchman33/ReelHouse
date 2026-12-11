@@ -550,8 +550,8 @@ export default function MoctaleInsights({
     return () => observer.disconnect();
   }, [snapshot]);
 
-  // Release-only snapshots (an upcoming title with an event but no reviews) still
-  // feed the hero's release card; the community block itself has nothing to show.
+  // Release-only snapshots (an upcoming title with an event but no votes yet)
+  // still feed the hero's release card; the community block has nothing to show.
   if (!snapshot || snapshot.meter.totalVotes <= 0) return null;
 
   const hasVibes = snapshot.vibes.length > 0;

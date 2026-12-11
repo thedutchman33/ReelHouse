@@ -3,7 +3,6 @@ import "server-only";
 import type { Media } from "@/types";
 import {
   HTML_ACCEPT,
-  fetchJsonWithCookie,
   fetchPlainText,
   fetchPublicHtml,
 } from "./moctale-transport";
@@ -12,8 +11,6 @@ import {
   moctaleTitleTokens,
   moctaleUrlForSlug,
   parseMoctalePage,
-  parseMoctaleReviewPayload,
-  type MoctaleReview,
 } from "./moctale";
 
 /**
@@ -26,8 +23,6 @@ export const MOCTALE_SNAPSHOT_CACHE_S = 365 * 24 * 60 * 60;
 const CACHE_TTL_MS = MOCTALE_SNAPSHOT_CACHE_S * 1000;
 /** A failed scrape is retried soon: a block or challenge is not a verdict. */
 const FAILURE_TTL_MS = 5 * 60 * 1000;
-const REVIEW_CACHE_TTL_MS = 60 * 60 * 1000;
-const REVIEW_FAILURE_TTL_MS = 5 * 60 * 1000;
 const SITEMAP_URL = "https://www.moctale.in/sitemap-content.xml";
 const SITEMAP_TTL_MS = 12 * 60 * 60 * 1000;
 /** Renamed titles are checked against at most this many sitemap candidates. */
@@ -47,83 +42,8 @@ type CachedSnapshot = {
 const snapshotCache = new Map<string, CachedSnapshot>();
 const inflight = new Map<string, Promise<CachedSnapshot["value"]>>();
 
-const reviewCache = new Map<
-  string,
-  { expiresAt: number; reviews: MoctaleReview[] }
->();
-const reviewInflight = new Map<string, Promise<MoctaleReview[]>>();
-
 let slugCache: { expiresAt: number; slugs: string[] } | null = null;
 let slugInflight: Promise<string[]> | null = null;
-
-/**
- * The three most-liked reviews, read through the operator's signed-in Moctale
- * session. Moctale's password login is Turnstile-protected, so server-side
- * sign-in is not possible; MOCTALE_COOKIE carries the session instead. The
- * cookie is server-only (this module is `server-only`), never sent to clients,
- * and is read at request time. Without it — or when the session expires — this
- * returns [] and the card shows its no-reviews state.
- */
-async function loadAuthenticatedReviews(
-  url: string
-): Promise<MoctaleReview[]> {
-  const cookie = process.env.MOCTALE_COOKIE?.trim();
-  if (!cookie) return [];
-  const cookieParts = cookie
-    .split(";")
-    .map((part) => part.trim())
-    .filter(Boolean);
-  const sessionFlags = {
-    parts: cookieParts.length,
-    clearance: cookieParts.some((part) => part.startsWith("cf_clearance=")),
-    auth: cookieParts.some((part) => part.includes("-auth-token")),
-  };
-
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return [];
-  }
-  const slug = parsed.pathname.split("/").filter(Boolean).pop();
-  if (!slug) return [];
-
-  const cached = reviewCache.get(slug);
-  if (cached && cached.expiresAt > Date.now()) return cached.reviews;
-
-  const pending = reviewInflight.get(slug);
-  if (pending) return pending;
-
-  const request = (async () => {
-    const endpoints = [
-      `${parsed.origin}/api/activity/content/${slug}/reviews?page=1&sort_by=likes`,
-      `${parsed.origin}/api/activity/content/${slug}/reviews-summary`,
-    ];
-    let reviews: MoctaleReview[] = [];
-    for (const endpoint of endpoints) {
-      const payload = await fetchJsonWithCookie(endpoint, cookie, url);
-      if (!payload) continue;
-      reviews = parseMoctaleReviewPayload(payload);
-      if (reviews.length > 0) break;
-    }
-    if (reviews.length === 0) {
-      console.warn("[moctale] no member reviews", { slug, ...sessionFlags });
-    }
-
-    reviewCache.set(slug, {
-      expiresAt:
-        Date.now() +
-        (reviews.length > 0 ? REVIEW_CACHE_TTL_MS : REVIEW_FAILURE_TTL_MS),
-      reviews,
-    });
-    return reviews;
-  })().finally(() => {
-    reviewInflight.delete(slug);
-  });
-
-  reviewInflight.set(slug, request);
-  return request;
-}
 
 /** Every public title slug Moctale publishes (sitemap is public and cached). */
 async function getContentSlugs(): Promise<string[]> {
@@ -218,16 +138,6 @@ async function loadSnapshot(
         castNames
       );
       if (snapshot) break;
-    }
-  }
-
-  // The public page hides member reviews behind a sign-in card. When a
-  // session cookie is configured, replace that locked state with the real
-  // most-liked reviews from the member API.
-  if (snapshot) {
-    const reviews = await loadAuthenticatedReviews(snapshot.url);
-    if (reviews.length > 0) {
-      snapshot = { ...snapshot, reviews, reviewsLocked: false };
     }
   }
 

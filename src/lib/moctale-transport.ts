@@ -103,38 +103,3 @@ export async function fetchHtmlWithCookie(
     15000
   );
 }
-
-export async function fetchJsonWithCookie(
-  url: string,
-  cookie: string,
-  referer: string
-): Promise<unknown | null> {
-  const stdout = await curlText(
-    [
-      "--silent",
-      "--show-error",
-      "--location",
-      "--compressed",
-      "--max-time",
-      "10",
-      "--user-agent",
-      MOCTALE_USER_AGENT,
-      "--cookie",
-      cookie,
-      "--header",
-      "Accept: application/json",
-      "--header",
-      `Referer: ${referer}`,
-      url,
-    ],
-    12000
-  );
-  if (!stdout) return null;
-  const body = stdout.trim();
-  if (!body.startsWith("{") && !body.startsWith("[")) return null;
-  try {
-    return JSON.parse(body) as unknown;
-  } catch {
-    return null;
-  }
-}

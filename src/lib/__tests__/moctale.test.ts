@@ -43,47 +43,6 @@ const MEDIA = {
   type: "movie" as const,
 };
 
-function reviewMarkup({
-  name,
-  username,
-  age = "2 days ago",
-  verdict,
-  color,
-  likes,
-  text,
-  avatar = "https://media.moctale.in/images/reviewer-1.jpg",
-}: {
-  name: string;
-  username: string;
-  age?: string;
-  verdict: string;
-  color: string;
-  likes: number;
-  text: string;
-  avatar?: string;
-}) {
-  return `<div class="flex flex-col gap-2 pb-3 border-b border-white/5">
-    <div class="flex items-start gap-3">
-      <div class="h-8 w-8 overflow-hidden rounded-full">
-        <img src="${avatar}" alt="" class="w-full h-full object-cover"/>
-      </div>
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-semibold text-[#E2E2E2]">${name}</span>
-          <span class="text-[10px] text-[#8A8A93]">@${username}<!-- --> • <!-- -->${age}</span>
-        </div>
-        <div>
-          <div class="inline-flex items-center gap-1 rounded-full text-black font-bold px-2 py-0.5 text-xs " style="background-color:${color}">${verdict}</div>
-        </div>
-        <p class="text-xs text-[#CCCCCC] leading-relaxed line-clamp-2">${text}</p>
-        <div class="flex items-center gap-3 text-[10px] text-[#8A8A93]">
-          <span>❤️ <!-- -->${likes}<!-- --> Likes</span>
-        </div>
-      </div>
-    </div>
-  </div>`;
-}
-
 function pageHtml(overrides: Record<string, unknown> = {}) {
   const payload = {
     name: "Spider-Man: Brand New Day",
@@ -112,48 +71,7 @@ function pageHtml(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
   const flight = JSON.stringify(payload).replace(/"/g, '\\"');
-  const reviews = [
-    reviewMarkup({
-      name: "Kavya Singh",
-      username: "kavya_s",
-      verdict: "Skip",
-      color: "#fe647e",
-      likes: 7,
-      text: "A fourth review that must not displace the top three.",
-      avatar: "https://media.moctale.in/images/reviewer-4.jpg",
-    }),
-    reviewMarkup({
-      name: "Priya Patel",
-      username: "priya_reviews",
-      age: "5 days ago",
-      verdict: "Go For It",
-      color: "#00d391",
-      likes: 29,
-      text: "The chemistry is the whole movie &amp; it works.",
-      avatar: "https://media.moctale.in/images/reviewer-2.jpg",
-    }),
-    reviewMarkup({
-      name: "Aarav Sharma",
-      username: "aarav_cinema",
-      verdict: "Perfection",
-      color: "#B048FF",
-      likes: 42,
-      text: "A web-swinging crowd pleaser.",
-      avatar: "https://media.moctale.in/images/reviewer-1.jpg",
-    }),
-    reviewMarkup({
-      name: "Rohan Mehta",
-      username: "rohan_m",
-      age: "1 week ago",
-      verdict: "Timepass",
-      color: "#fcb700",
-      likes: 14,
-      text: "Fun while it lasts.",
-      avatar: "https://media.moctale.in/images/reviewer-3.jpg",
-    }),
-  ].join("");
-
-  return `<script>self.__next_f.push([1,"\\"initialContent\\":${flight}"])</script>${reviews}`;
+  return `<script>self.__next_f.push([1,"\\"initialContent\\":${flight}"])</script>`;
 }
 
 describe("parseMoctalePage", () => {
@@ -202,37 +120,6 @@ describe("parseMoctalePage", () => {
     expect(snapshot?.bannerUrl).toBe(
       "https://media.moctale.in/images/hero.jpg"
     );
-  });
-
-  it("keeps only the three most-liked reviews, in order", () => {
-    const snapshot = parseMoctalePage(pageHtml(), MEDIA);
-
-    expect(snapshot?.reviews.map((review) => review.name)).toEqual([
-      "Aarav Sharma",
-      "Priya Patel",
-      "Rohan Mehta",
-    ]);
-    expect(snapshot?.reviews[0]).toMatchObject({
-      username: "aarav_cinema",
-      likes: 42,
-      verdict: "Perfection",
-      verdictColor: "#B048FF",
-      age: "2 days ago",
-      avatarUrl: "https://media.moctale.in/images/reviewer-1.jpg",
-    });
-    expect(snapshot?.reviews[1]?.text).toBe(
-      "The chemistry is the whole movie & it works."
-    );
-  });
-
-  it("drops Moctale's signed-out demo reviews instead of showing them", () => {
-    const locked = `${pageHtml()}<div>Create an account to see reviews for Spider-Man</div>`;
-    const snapshot = parseMoctalePage(locked, MEDIA);
-
-    expect(snapshot).not.toBeNull();
-    expect(snapshot?.reviewsLocked).toBe(true);
-    expect(snapshot?.reviews).toEqual([]);
-    expect(parseMoctalePage(pageHtml(), MEDIA)?.reviewsLocked).toBe(false);
   });
 
   it("recognizes a renamed Moctale title by its cast", () => {

@@ -989,8 +989,8 @@ export default function PlaybackContainer({
             </div>
           )}
 
-          {/* Community Vibe Chart, Moctale Meter and most-liked reviews
-              (detail-page layout, watch placement directly under details).
+          {/* Community Vibe Chart and Moctale Meter (detail-page layout,
+              watch placement directly under details).
               Fetched after the player paints: this route is rendered per
               request, and waiting on the Moctale scrape here delayed the
               player itself. Renders nothing until the snapshot exists. */}
