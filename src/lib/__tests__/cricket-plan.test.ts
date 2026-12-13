@@ -24,7 +24,7 @@ describe("cricket server catalogue", () => {
       Array.from({ length: 10 }, (_, i) => `cricket-${i + 1}`)
     );
     expect(servers.map((server) => server.name)).toEqual([
-      "Sony Liv - HIN",
+      "Star Sports 2 - HIN",
       "Sony Liv - ENG",
       "Prime Hindi",
       "Prime English",
@@ -47,7 +47,7 @@ describe("cricket server catalogue", () => {
     try {
       const servers = readCricketServers();
       expect(servers).toHaveLength(10);
-      expect(servers[0].name).toBe("Sony Liv - HIN");
+      expect(servers[0].name).toBe("Star Sports 2 - HIN");
     } finally {
       delete process.env.CRICKET_SERVER_1_NAME;
       delete process.env.CRICKET_SERVER_11_URL;

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildCricketEmbedDocument,
   cricketChannelStreamConfig,
+  cricketIframeListTarget,
   extractCricketChannelSource,
+  extractCricketIframeListSource,
   extractCricketStreamConfig,
   firstAllowedFrameUrl,
   renderCricketFramePage,
@@ -70,6 +72,40 @@ function startPlayer(ch){
 </body></html>`;
 
 const CHANNEL_ID = "STEN3";
+
+// tslinks/?id=… is the second runtime template: it frames the `iframeSrc` of the
+// record the id names, read from its OWN location.search.
+const LIST_PAGE = `<!DOCTYPE html><html><body>
+<div id="player-container"></div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const API_URL = "https://matcheslinkz.pages.dev/id.json";
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get("id");
+  async function initPlayer() {
+    const response = await fetch(API_URL);
+    const data = await response.json();
+    const match = data.iframes.find(function (item) { return String(item.id) === String(id); });
+    const iframeUrl = new URL(match.iframeSrc, window.location.href);
+  }
+  initPlayer();
+});
+</script>
+</body></html>`;
+
+const LIST_DATA = {
+  iframes: [
+    {
+      id: "hindi",
+      name: "Hindi",
+      type: "iframe",
+      iframeSrc: "https://matcheslinkz.pages.dev/jio?id=H2HD",
+    },
+    { id: "insecure", iframeSrc: "http://cdn.test/player" },
+    { id: "creds", iframeSrc: "https://user:pass@cdn.test/player" },
+    { id: "relative", iframeSrc: "/jio?id=H2HD" },
+  ],
+};
 
 const CHANNEL_DATA = {
   channels: [
@@ -253,6 +289,51 @@ describe("runtime channel pages", () => {
     expect(cricketChannelStreamConfig(CHANNEL_DATA, "NOPE")).toBeNull();
     expect(cricketChannelStreamConfig(CHANNEL_DATA, "INSECURE")).toBeNull();
     expect(cricketChannelStreamConfig(null, CHANNEL_ID)).toBeNull();
+  });
+});
+
+describe("runtime iframe-list pages", () => {
+  it("finds the directory endpoint and the id the source URL carried", () => {
+    expect(
+      extractCricketIframeListSource(
+        LIST_PAGE,
+        "https://tslinks.pages.dev/?id=hindi"
+      )
+    ).toEqual({
+      apiUrl: "https://matcheslinkz.pages.dev/id.json",
+      channelId: "hindi",
+    });
+  });
+
+  it("needs the id, the directory endpoint and the iframeSrc template", () => {
+    expect(
+      extractCricketIframeListSource(LIST_PAGE, "https://tslinks.pages.dev/")
+    ).toBeNull();
+    expect(
+      extractCricketIframeListSource(
+        LIST_PAGE,
+        "https://tslinks.pages.dev/?id=not%20an%20id!"
+      )
+    ).toBeNull();
+    expect(
+      extractCricketIframeListSource(PLAYER_PAGE, "https://tslinks.pages.dev/?id=hindi")
+    ).toBeNull();
+    expect(
+      extractCricketIframeListSource(CHANNEL_PAGE, "https://ci365.pages.dev/star?id=STEN3")
+    ).toBeNull();
+  });
+
+  it("maps the id to the player page it would have framed", () => {
+    expect(cricketIframeListTarget(LIST_DATA, "hindi")).toBe(
+      "https://matcheslinkz.pages.dev/jio?id=H2HD"
+    );
+  });
+
+  it("rejects an unknown id or an unsafe frame URL", () => {
+    expect(cricketIframeListTarget(LIST_DATA, "nope")).toBeNull();
+    expect(cricketIframeListTarget(LIST_DATA, "insecure")).toBeNull();
+    expect(cricketIframeListTarget(LIST_DATA, "creds")).toBeNull();
+    expect(cricketIframeListTarget(null, "hindi")).toBeNull();
   });
 });
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  cricketEmbedHref,
   parseAllowedCricketUrl,
   sanitizeCricketHtml,
 } from "@/lib/cricket-embed";
@@ -10,7 +11,10 @@ import {
 import {
   buildCricketEmbedDocument,
   cricketChannelStreamConfig,
+  cricketIframeListTarget,
   extractCricketChannelSource,
+  extractCricketIframeListSource,
+  renderCricketFramePage,
   renderCricketPlayerPage,
   type CricketChannelSource,
   type CricketStreamConfig,
@@ -35,6 +39,9 @@ import {
 //     document never runs source JavaScript, so it needs no sandbox;
 //   • a shell page (dekhobhai/HIN) becomes a first-party frame around the
 //     nested player, so the nested page is not trapped in the shell's sandbox;
+//   • a runtime list page (tslinks/?id=…, ci365/star?id=…) reads the channel id
+//     from its OWN location, which the proxy URL never carries, so the record
+//     is resolved from the page's JSON directory server-side instead;
 //   • anything else is passed through sanitizeCricketHtml() and served with
 //     `sandbox allow-scripts`, so the third-party document cannot open popups,
 //     submit forms, download files or navigate this tab.
@@ -204,18 +211,13 @@ async function resolveCricketToken(
 }
 
 /**
- * Resolve a runtime channel page (`/star?id=…`) into a player config. The page
- * normally fetches this JSON in the browser, but it reads the id from its own
- * `location.search`, which the proxy URL does not preserve. Doing the lookup
- * server-side is both the fix and the reason no third-party JavaScript has to
- * run.
+ * Fetch a channel directory JSON from an allowlisted data host. The JSON never
+ * reaches the browser, and a host off the data allowlist is never contacted.
  */
-async function resolveCricketChannel(
-  source: CricketChannelSource
-): Promise<CricketStreamConfig | null> {
+async function fetchChannelDirectory(rawUrl: string): Promise<unknown | null> {
   let url: URL;
   try {
-    url = new URL(source.apiUrl);
+    url = new URL(rawUrl);
   } catch {
     return null;
   }
@@ -230,15 +232,40 @@ async function resolveCricketChannel(
       headers: { "user-agent": BROWSER_UA, accept: "application/json" },
     });
     if (!response.ok) return null;
-    return cricketChannelStreamConfig(
-      (await response.json()) as unknown,
-      source.channelId
-    );
+    return (await response.json()) as unknown;
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Resolve a runtime channel page (`/star?id=…`) into a player config. The page
+ * normally fetches this JSON in the browser, but it reads the id from its own
+ * `location.search`, which the proxy URL does not preserve. Doing the lookup
+ * server-side is both the fix and the reason no third-party JavaScript has to
+ * run.
+ */
+async function resolveCricketChannel(
+  source: CricketChannelSource
+): Promise<CricketStreamConfig | null> {
+  const data = await fetchChannelDirectory(source.apiUrl);
+  if (data === null) return null;
+  return cricketChannelStreamConfig(data, source.channelId);
+}
+
+/**
+ * Resolve a runtime iframe-list page (`tslinks/?id=…`) into the source page it
+ * would have framed. That page is then requested through this same route, so it
+ * is resolved into a player instead of the list page's error box.
+ */
+async function resolveCricketIframeList(
+  source: CricketChannelSource
+): Promise<string | null> {
+  const data = await fetchChannelDirectory(source.apiUrl);
+  if (data === null) return null;
+  return cricketIframeListTarget(data, source.channelId);
 }
 
 export async function GET(request: Request) {
@@ -393,6 +420,23 @@ export async function GET(request: Request) {
       headers: {
         ...BASE_HEADERS,
         "Content-Security-Policy": PLAYER_CSP,
+      },
+    });
+  }
+
+  // A list page frames whatever `iframeSrc` its directory holds for the id in
+  // its URL. Since the proxy URL carries no id, frame the resolved record here.
+  const listSource = extractCricketIframeListSource(html, finalUrl.href);
+  if (listSource) {
+    const nestedUrl = await resolveCricketIframeList(listSource);
+    if (!nestedUrl || !allowlist.has(new URL(nestedUrl).origin)) {
+      return errorPage(502, "This cricket channel is currently unavailable.");
+    }
+    return new NextResponse(renderCricketFramePage(cricketEmbedHref(nestedUrl)), {
+      status: 200,
+      headers: {
+        ...BASE_HEADERS,
+        "Content-Security-Policy": FRAME_CSP,
       },
     });
   }

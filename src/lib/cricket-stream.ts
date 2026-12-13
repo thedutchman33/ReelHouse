@@ -191,6 +191,70 @@ export function extractCricketChannelSource(
   return { apiUrl, channelId };
 }
 
+/**
+ * The second runtime template (`tslinks.pages.dev/?id=…`). It publishes neither a
+ * manifest nor a channel list: it fetches a JSON directory and frames the
+ * `iframeSrc` of the record whose `id` matches the one in its OWN
+ * `location.search`.
+ *
+ * Behind the embed proxy that location is `/api/cricket/embed?url=…`, so the id
+ * is gone and the page falls back to "Invalid or missing stream ID". The route
+ * resolves the record server-side, exactly as it does for `/star?id=…`.
+ */
+export function extractCricketIframeListSource(
+  html: string,
+  sourceUrl: string
+): CricketChannelSource | null {
+  const apiUrl = httpsUrl(
+    constantString(html, "API_URL") ?? constantString(html, "API")
+  );
+  if (!apiUrl) return null;
+
+  // Only the runtime iframe-list template. A static player page and a channel
+  // list (above) do not reference `iframeSrc`.
+  if (!/\biframes\b/.test(html) || !/iframeSrc/.test(html)) return null;
+
+  let rawId: string | null;
+  try {
+    rawId = new URL(sourceUrl).searchParams.get("id");
+  } catch {
+    return null;
+  }
+  const channelId = rawId?.trim() ?? "";
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(channelId)) return null;
+
+  return { apiUrl, channelId };
+}
+
+interface CricketIframeListRecord {
+  id?: unknown;
+  iframeSrc?: unknown;
+}
+
+/**
+ * Pick the `iframeSrc` for `channelId` out of the list endpoint's payload. Only
+ * an absolute https URL without credentials is returned; the caller still
+ * checks its origin against the embed allowlist before framing it.
+ */
+export function cricketIframeListTarget(
+  data: unknown,
+  channelId: string
+): string | null {
+  if (!data || typeof data !== "object") return null;
+  const list = (data as { iframes?: unknown }).iframes;
+  if (!Array.isArray(list)) return null;
+
+  const record = list.find(
+    (item): item is CricketIframeListRecord =>
+      !!item &&
+      typeof item === "object" &&
+      String((item as { id?: unknown }).id ?? "") === channelId
+  );
+  if (!record || typeof record.iframeSrc !== "string") return null;
+
+  return httpsUrl(record.iframeSrc.trim());
+}
+
 interface CricketChannelRecord {
   id?: unknown;
   stream_url?: unknown;

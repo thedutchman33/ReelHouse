@@ -58,7 +58,10 @@ declare const caches: { default: Cache };
 // cache keys drop tracking parameters. Bumping the namespace means no entry
 // written by the previous deploy (with its six-hour CDN TTL baked into
 // Cache-Control) is served after this one.
-const CACHE_ORIGIN = "https://reelhouse.cache.v5";
+// v6: the cricket server catalogue changed (a new source page), so the stored
+// /api/live-plan payload would have kept listing the retired server for its
+// whole five-minute fresh window plus the one-hour stale window.
+const CACHE_ORIGIN = "https://reelhouse.cache.v6";
 
 /** Header we stamp on a stored response so we can age it ourselves. */
 const STORED_AT = "x-rh-cached-at";

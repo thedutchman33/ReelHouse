@@ -40,12 +40,14 @@ export type { CricketServerConfig };
 
 /**
  * Origins the configured pages embed in turn. dekhobhai/HIN wraps
- * newball/HIN1HD; both need to be proxied so the inner frame gets the same
- * dialog shim. Configured server origins are added automatically.
+ * newball/HIN1HD; tslinks/?id=… wraps a matcheslinkz player page. All of them
+ * need to be proxied so the inner frame is resolved (and cleaned) too.
+ * Configured server origins are added automatically.
  */
 export const CRICKET_NESTED_ORIGINS = [
   "https://newball.pages.dev",
   "https://dekhobhai.pages.dev",
+  "https://matcheslinkz.pages.dev",
 ] as const;
 
 /**
@@ -56,6 +58,8 @@ export const CRICKET_NESTED_ORIGINS = [
  */
 export const CRICKET_CHANNEL_DATA_ORIGINS = new Set([
   "https://sonujson-v7.pages.dev",
+  // tslinks/?id=… directory: maps a channel id to the player page to frame.
+  "https://matcheslinkz.pages.dev",
 ]);
 
 /**
