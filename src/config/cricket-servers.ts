@@ -41,8 +41,8 @@ export interface CricketServerConfig {
 export const CRICKET_SERVERS = [
   {
     id: "cricket-1",
-    name: "Sony Liv - HIN",
-    url: "https://ci365.pages.dev/HIND2",
+    name: "Star Sports 2 - HIN",
+    url: "https://tslinks.pages.dev/?id=hindi",
     language: "Hindi",
     priority: 1,
     mediaTypes: ["cricket"],
