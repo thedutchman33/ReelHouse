@@ -61,7 +61,10 @@ declare const caches: { default: Cache };
 // v6: the cricket server catalogue changed (a new source page), so the stored
 // /api/live-plan payload would have kept listing the retired server for its
 // whole five-minute fresh window plus the one-hour stale window.
-const CACHE_ORIGIN = "https://reelhouse.cache.v6";
+// v7: /api/live-plan moved to its own five-second policy. A stored entry carries
+// the policy it was written with, so an entry written under the old five-minute
+// window would have kept ignoring the new one.
+const CACHE_ORIGIN = "https://reelhouse.cache.v7";
 
 /** Header we stamp on a stored response so we can age it ourselves. */
 const STORED_AT = "x-rh-cached-at";

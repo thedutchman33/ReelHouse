@@ -93,19 +93,23 @@ export async function ottCatalog(
  * The two live watch pages resolved their plan during rendering. Both plans are
  * pure configuration lookups, so they are cheap; caching them keeps the player
  * page instant.
+ *
+ * `CACHE_POLICY.livePlan` is five seconds (not the five-minute `live` window)
+ * because this payload is the Servers picker: an edited server catalogue must
+ * reach a visitor almost immediately. See cache-policy.ts.
  */
 export function livePlan(request: Request, ctx: ExecutionContext): Promise<Response> {
   const kind = new URL(request.url).searchParams.get("kind");
   if (kind !== "f1" && kind !== "cricket") {
     return Promise.resolve(json({ error: "bad_kind" }, { status: 400 }));
   }
-  return cachedJson(request, ctx, CACHE_POLICY.live, async () => {
+  return cachedJson(request, ctx, CACHE_POLICY.livePlan, async () => {
     if (kind === "f1") {
       return json(
         { plan: getF1PlaybackPlan(), preconnect: getF1PreconnectOrigin() },
-        CACHE_POLICY.live
+        CACHE_POLICY.livePlan
       );
     }
-    return json({ plan: getCricketPlaybackPlan(), preconnect: null }, CACHE_POLICY.live);
+    return json({ plan: getCricketPlaybackPlan(), preconnect: null }, CACHE_POLICY.livePlan);
   });
 }

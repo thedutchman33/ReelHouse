@@ -40,9 +40,20 @@ export function prefetchApi(path: string): void {
   });
 }
 
-export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+/**
+ * Fetch `path`, reusing the session cache for at most `maxAgeMs`.
+ *
+ * The default suits catalogue data. A route whose payload an operator edits
+ * directly (the live server lists) passes a short window instead, so the edit
+ * reaches an open tab without a reload.
+ */
+export async function apiGet<T>(
+  path: string,
+  signal?: AbortSignal,
+  maxAgeMs: number = MEMORY_TTL_MS
+): Promise<T> {
   const cached = memory.get(path);
-  if (cached && Date.now() - cached.at < MEMORY_TTL_MS) return cached.value as T;
+  if (cached && Date.now() - cached.at < maxAgeMs) return cached.value as T;
 
   const existing = inflight.get(path);
   if (existing) return existing as Promise<T>;
@@ -88,7 +99,8 @@ export interface QueryState<T> {
  */
 export function useApi<T>(
   path: string | null,
-  refreshToken = 0
+  refreshToken = 0,
+  maxAgeMs: number = MEMORY_TTL_MS
 ): QueryState<T> {
   const [state, setState] = useState<QueryState<T>>({
     data: null,
@@ -121,7 +133,7 @@ export function useApi<T>(
       initial: prev.data === null,
       error: null,
     }));
-    apiGet<T>(path, controller.signal)
+    apiGet<T>(path, controller.signal, maxAgeMs)
       .then((data) => {
         window.clearTimeout(timeout);
         if (!mounted.current || controller.signal.aborted) return;
@@ -146,7 +158,7 @@ export function useApi<T>(
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [path, refreshToken]);
+  }, [path, refreshToken, maxAgeMs]);
 
   return state;
 }

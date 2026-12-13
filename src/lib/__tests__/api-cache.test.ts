@@ -6,7 +6,11 @@ import {
   peekCached,
   privateJson,
 } from "../../../worker/lib/cache";
-import { STALE_IF_ERROR, wireCacheControl } from "../../../worker/lib/cache-policy";
+import {
+  CACHE_POLICY,
+  STALE_IF_ERROR,
+  wireCacheControl,
+} from "../../../worker/lib/cache-policy";
 
 /**
  * In-memory stand-in for the Workers Cache API. Only the two methods this
@@ -237,5 +241,38 @@ describe("edge cache", () => {
 
   it("maps a zero-second policy to no-store", () => {
     expect(wireCacheControl({ ttl: 0 })).toBe("no-store");
+  });
+});
+
+describe("live-plan cache policy", () => {
+  it("expires the server list within five seconds on every layer", () => {
+    expect(CACHE_POLICY.livePlan).toEqual({ ttl: 5, stale: 0 });
+
+    const wire = wireCacheControl(CACHE_POLICY.livePlan);
+    expect(wire).toContain("max-age=5");
+    expect(wire).toContain("s-maxage=5");
+    // No stale window: a five-second-old plan is reloaded instead of served
+    // while a refresh runs behind it.
+    expect(wire).toContain("stale-while-revalidate=0");
+  });
+
+  it("reloads a stored plan instead of serving it after five seconds", async () => {
+    const { ctx, settle } = harness();
+    let calls = 0;
+    const plan = request("/api/live-plan?kind=cricket");
+    const load = async () => {
+      calls += 1;
+      return json({ plan: { call: calls } }, CACHE_POLICY.livePlan);
+    };
+
+    await cachedResponse(plan, ctx, load, CACHE_POLICY.livePlan);
+    await settle();
+    const hit = await cachedResponse(plan, ctx, load, CACHE_POLICY.livePlan);
+    expect(hit.headers.get("x-rh-cache")).toBe("HIT");
+
+    vi.setSystemTime(Date.now() + 6_000);
+    const miss = await cachedResponse(plan, ctx, load, CACHE_POLICY.livePlan);
+    expect(calls).toBe(2);
+    expect(miss.headers.get("x-rh-cache")).toBe("MISS");
   });
 });

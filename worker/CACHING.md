@@ -31,6 +31,14 @@ TTL.
 - Cache entries are per Cloudflare location. A deploy that changes a response
   shape must bump `CACHE_ORIGIN` (`vN`); that orphans every old entry without a
   purge.
+- `/api/live-plan` uses `CACHE_POLICY.livePlan` — **five seconds fresh, no stale
+  window** — instead of the five-minute `live` family. That payload is the
+  Servers picker, so an edit to a server catalogue has to reach a visitor almost
+  immediately: an entry older than five seconds is reloaded instead of served
+  while a refresh runs behind it. `wireCacheControl` caps the browser and the
+  CDN at the same five seconds, so no layer can stretch the window. The handlers
+  are pure configuration lookups, so this costs one lookup per location per five
+  seconds and no upstream call.
 
 ## 2. Cloudflare edge (dashboard — NOT in this repository)
 
@@ -58,6 +66,10 @@ namespace bump alone only resets the Worker's layer.
 `apiGet` (`web/src/lib/api.ts`) keeps responses in a module-level map for 60
 seconds and deduplicates in-flight requests. HTTP freshness is capped by
 `max-age` (5 minutes), so a reload after that revalidates.
+
+The live plan opts out of that 60-second window: `/watch/f1` and
+`/watch/cricket` call `useApi` with `LIVE_PLAN_MAX_AGE_MS` (5 s), so an open tab
+picks up a catalogue edit on its next mount instead of keeping the old list.
 
 ## Concurrency and the Free plan
 

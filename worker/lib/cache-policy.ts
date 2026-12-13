@@ -39,7 +39,8 @@ export interface CachePolicy {
  * | daily      | /api/games, /api/release-week                          |
  * | stats      | /api/cricket/stats/*                                   |
  * | playback   | /api/watch-plan                                        |
- * | live       | /api/live-plan, /api/live, /api/f1/schedule            |
+ * | live       | /api/live, /api/f1/schedule                            |
+ * | live-plan  | /api/live-plan (five seconds, see below)               |
  *
  * Registry routes (src/app/api/**) declare their own window in
  * Cache-Control; cachedResponse reads it and applies the same wire caps. This
@@ -51,6 +52,21 @@ export const CACHE_POLICY = {
   stats: { ttl: 60 * 60, stale: 24 * 60 * 60 },
   playback: { ttl: 10 * 60, stale: 60 * 60 },
   live: { ttl: 5 * 60, stale: 60 * 60 },
+  /**
+   * The live server plans. Deliberately much shorter than the rest of `live`:
+   * the plan IS the Servers picker, and it changes whenever the checked-in
+   * catalogue does (a source is replaced, renamed or retired). An operator
+   * should see that edit on the next page load instead of waiting out a
+   * five-minute window, so this is five seconds with no stale window — an entry
+   * older than that is reloaded synchronously rather than served while a
+   * refresh runs behind it. `wireCacheControl` then caps the browser and the CDN
+   * at the same five seconds, so all three layers agree.
+   *
+   * The cost is one configuration lookup per location per five seconds: a plan
+   * reads the catalogue and runs no upstream call, which is what makes a window
+   * this short affordable.
+   */
+  livePlan: { ttl: 5, stale: 0 },
 } as const satisfies Record<string, CachePolicy>;
 
 /**
