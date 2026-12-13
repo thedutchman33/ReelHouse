@@ -60,6 +60,8 @@ export const CRICKET_CHANNEL_DATA_ORIGINS = new Set([
   "https://sonujson-v7.pages.dev",
   // tslinks/?id=… directory: maps a channel id to the player page to frame.
   "https://matcheslinkz.pages.dev",
+  // matcheslinkz /adfree?id=… playlist: matches + CDN URLs + ClearKey pairs.
+  "https://willow-api.hogix28221.workers.dev",
 ]);
 
 /**

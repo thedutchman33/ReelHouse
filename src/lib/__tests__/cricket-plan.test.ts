@@ -4,10 +4,12 @@ import {
   CRICKET_EMBED_SANDBOX,
   CRICKET_NESTED_ORIGINS,
   getCricketEmbedAllowlist,
+  isSafeCricketSourceUrl,
   readCricketServers,
   type CricketServerConfig,
 } from "@/lib/cricket-playback";
 import { CRICKET_EMBED_PATH } from "@/lib/cricket-embed";
+import { CRICKET_SERVERS } from "@/config/cricket-servers";
 
 // ---------------------------------------------------------------------------
 // Cricket plan tests. The server list is a checked-in catalogue, so these cover
@@ -17,28 +19,22 @@ import { CRICKET_EMBED_PATH } from "@/lib/cricket-embed";
 // ---------------------------------------------------------------------------
 
 describe("cricket server catalogue", () => {
-  it("ships all ten servers, enabled, in priority order", () => {
+  it("ships every configured server, enabled, in priority order", () => {
     const servers = readCricketServers();
-    expect(servers).toHaveLength(10);
+
+    // The catalogue is hand-edited whenever sources come and go, so it is the
+    // source of truth for the names and the count. Pinning a snapshot here
+    // would fail on every edit; what matters instead is that the reader returns
+    // each row once, in authored order, and that the authoring rules hold.
     expect(servers.map((server) => server.id)).toEqual(
-      Array.from({ length: 10 }, (_, i) => `cricket-${i + 1}`)
+      CRICKET_SERVERS.map((server) => server.id)
     );
-    expect(servers.map((server) => server.name)).toEqual([
-      "Star Sports 2 - HIN",
-      "Sony Liv - ENG",
-      "Prime Hindi",
-      "Prime English",
-      "TNT Sports 2",
-      "Liv - ENG",
-      "Willow - ENG",
-      "Willow Sports",
-      "Trend48 - Sky Sports Cricket",
-      "Trend48 - Willow 2",
-    ]);
-    expect(servers.map((server) => server.priority)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
-    ]);
     expect(servers.every((server) => server.enabled !== false)).toBe(true);
+    expect(servers.every((server) => isSafeCricketSourceUrl(server.url))).toBe(
+      true
+    );
+    const priorities = servers.map((server) => server.priority);
+    expect(priorities).toEqual([...priorities].sort((a, b) => a - b));
   });
 
   it("does not read the legacy numbered environment variables", () => {
@@ -46,8 +42,9 @@ describe("cricket server catalogue", () => {
     process.env.CRICKET_SERVER_11_URL = "https://env.test/live";
     try {
       const servers = readCricketServers();
-      expect(servers).toHaveLength(10);
-      expect(servers[0].name).toBe("Star Sports 2 - HIN");
+      expect(servers).toHaveLength(CRICKET_SERVERS.length);
+      expect(servers[0].name).toBe(CRICKET_SERVERS[0].name);
+      expect(servers[0].name).not.toBe("From env");
     } finally {
       delete process.env.CRICKET_SERVER_1_NAME;
       delete process.env.CRICKET_SERVER_11_URL;

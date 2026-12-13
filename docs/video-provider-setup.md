@@ -512,8 +512,9 @@ To test:
 1. `npm run dev`
 2. Open `/cricket` and click **Watch Live** during the live window (or open
    `/watch/cricket` directly).
-3. Expected: no Telegram dialog, no "DISABLE SANDBOX" screen, and all ten servers
-   in the picker. Switching re-points the iframe without a page reload.
+3. Expected: no Telegram dialog, no "DISABLE SANDBOX" screen, and every server
+   configured in `src/config/cricket-servers.ts` in the picker. Switching
+   re-points the iframe without a page reload.
 4. If a server shows the player's error line, the source's token endpoint has
    probably rotated; a 403 from the stream CDN is upstream, not the proxy.
 

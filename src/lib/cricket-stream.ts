@@ -113,6 +113,51 @@ function sourceString(html: string, camelName: string, constantName: string): st
 }
 
 /**
+ * The manifest a Shaka page loads, with a third-party bridge removed.
+ *
+ * matcheslinkz `/t1` points `player.load()` at
+ * `dash-manifest-bridge.lovable.app/proxy?url=<manifest>` rather than the CDN.
+ * That bridge currently answers 403 while the Aivion CDN it wraps serves the
+ * same manifest with `Access-Control-Allow-Origin: *`, so the bridge is a dead
+ * hop that only breaks playback. Prefer the forwarded manifest when the outer
+ * URL is not itself a manifest.
+ */
+function manifestUrl(raw: string): string | null {
+  const direct = httpsUrl(raw);
+  if (!direct) return null;
+  const url = new URL(direct);
+  if (/\.(?:mpd|m3u8)$/i.test(url.pathname)) return url.href;
+
+  const inner = httpsUrl(url.searchParams.get("url"));
+  if (inner && /\.(?:mpd|m3u8)$/i.test(new URL(inner).pathname)) return inner;
+  return direct;
+}
+
+/**
+ * The third page shape: a self-contained Shaka document that hardcodes its
+ * manifest in `player.load("…")` and its ClearKey pairs as a `clearKeys`
+ * literal, instead of publishing a CONFIG object. Nothing else on the page is a
+ * config source, so those two facts are enough to drive our own player.
+ */
+function extractShakaLoadConfig(html: string): CricketStreamConfig | null {
+  const load = /\bplayer\.load\(\s*["']([^"'\n]+)["']/i.exec(html);
+  if (!load) return null;
+
+  const streamUrl = manifestUrl(load[1]);
+  if (!streamUrl) return null;
+
+  const clearKeys: Record<string, string> = {};
+  const literal = /\bclearKeys\s*:\s*\{([^}]*)\}/i.exec(html)?.[1] ?? "";
+  for (const pair of literal.matchAll(
+    /["']([0-9a-f]{32})["']\s*:\s*["']([0-9a-f]{32})["']/gi
+  )) {
+    addClearKeyPair(clearKeys, pair[1], pair[2]);
+  }
+
+  return { streamUrl, clearKeys, cookieUrl: null, channelId: null };
+}
+
+/**
  * Pull the player config out of a fetched source page. Returns null unless the
  * page carries an absolute https manifest — that is the signal that this page is
  * a player, not a channel index or a shell.
@@ -126,7 +171,8 @@ export function extractCricketStreamConfig(
   const streamUrl = httpsUrl(
     sourceString(html, "streamUrl", "STREAM_URL")
   );
-  if (!streamUrl) return null;
+  // Shape 3 has no CONFIG object at all — it loads its manifest directly.
+  if (!streamUrl) return extractShakaLoadConfig(html);
 
   // Two published shapes: a single `keyId`/`key` pair, or a `kid:key,…` list.
   // newball publishes that list as `DRM_KEYS`; the ci365 static players publish
@@ -253,6 +299,129 @@ export function cricketIframeListTarget(
   if (!record || typeof record.iframeSrc !== "string") return null;
 
   return httpsUrl(record.iframeSrc.trim());
+}
+
+/**
+ * `matcheslinkz.pages.dev/adfree?id=…` is a static shell around a JSON playlist:
+ * it fetches `const API_BASE = "…"` and picks the match whose `match_id` equals
+ * the `?id=` in its OWN location. Behind the embed proxy that location is
+ * `/api/cricket/embed?url=…`, so the id is gone and the page renders its
+ * "match not found" state — the same runtime-lookup problem as `/star?id=`, one
+ * template later.
+ */
+export function extractWillowListSource(
+  html: string,
+  sourceUrl: string
+): CricketChannelSource | null {
+  const apiUrl = httpsUrl(constantString(html, "API_BASE"));
+  if (!apiUrl) return null;
+
+  // Only this template: it publishes the match playlist fields, not a manifest.
+  if (!/\bstream_url_alpha\b/.test(html) || !/\bdrm_key\b/.test(html)) {
+    return null;
+  }
+
+  let rawId: string | null;
+  try {
+    rawId = new URL(sourceUrl).searchParams.get("id");
+  } catch {
+    return null;
+  }
+  const channelId = rawId?.trim() ?? "";
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(channelId)) return null;
+
+  return { apiUrl, channelId };
+}
+
+/**
+ * The CDN order that page publishes: Akamai first, the rest after it. They are
+ * fallbacks, not equivalents — the same match is served by several edges.
+ */
+const WILLOW_SERVER_PREFERENCE = [
+  "Akamai Server",
+  "Fistly Server",
+  "Amazon Server",
+  "Cloudfront Server 1",
+  "Cloudfront Server 2",
+] as const;
+
+interface WillowMatchRecord {
+  match_id?: unknown;
+  drm_key?: unknown;
+  stream_url_alpha?: unknown;
+  stream_url_bravo?: unknown;
+  streams?: unknown;
+  stream_url?: unknown;
+}
+
+/**
+ * Turn one playlist record into the config shape a static player page publishes.
+ * `drm_key` is the same `keyId:key` pair the other sources publish as `sonuxs`.
+ */
+export function willowStreamConfig(
+  data: unknown,
+  matchId: string
+): CricketStreamConfig | null {
+  if (!data || typeof data !== "object") return null;
+  const root = data as { Matches?: unknown; matches?: unknown };
+  const list = Array.isArray(root.Matches)
+    ? root.Matches
+    : Array.isArray(root.matches)
+      ? root.matches
+      : null;
+  if (!list) return null;
+
+  const wanted = matchId.trim().toLowerCase();
+  const record = list.find(
+    (item): item is WillowMatchRecord =>
+      !!item &&
+      typeof item === "object" &&
+      String((item as WillowMatchRecord).match_id ?? "")
+        .trim()
+        .toLowerCase() === wanted
+  );
+  if (!record) return null;
+
+  const streamUrl = willowManifest(record);
+  if (!streamUrl) return null;
+
+  const clearKeys: Record<string, string> = {};
+  if (typeof record.drm_key === "string") {
+    const separator = record.drm_key.indexOf(":");
+    if (separator > 0) {
+      addClearKeyPair(
+        clearKeys,
+        record.drm_key.slice(0, separator),
+        record.drm_key.slice(separator + 1)
+      );
+    }
+  }
+
+  return { streamUrl, clearKeys, cookieUrl: null, channelId: matchId };
+}
+
+function willowManifest(record: WillowMatchRecord): string | null {
+  const sets = [record.stream_url_alpha, record.stream_url_bravo, record.streams].filter(
+    (set): set is Record<string, unknown> => !!set && typeof set === "object"
+  );
+
+  for (const name of WILLOW_SERVER_PREFERENCE) {
+    for (const set of sets) {
+      const value = set[name];
+      const url = typeof value === "string" ? httpsUrl(value.trim()) : null;
+      if (url) return url;
+    }
+  }
+  for (const set of sets) {
+    for (const value of Object.values(set)) {
+      const url = typeof value === "string" ? httpsUrl(value.trim()) : null;
+      if (url) return url;
+    }
+  }
+
+  return typeof record.stream_url === "string"
+    ? httpsUrl(record.stream_url.trim())
+    : null;
 }
 
 interface CricketChannelRecord {

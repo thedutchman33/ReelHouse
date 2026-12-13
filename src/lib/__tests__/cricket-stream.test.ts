@@ -6,9 +6,11 @@ import {
   extractCricketChannelSource,
   extractCricketIframeListSource,
   extractCricketStreamConfig,
+  extractWillowListSource,
   firstAllowedFrameUrl,
   renderCricketFramePage,
   renderCricketPlayerPage,
+  willowStreamConfig,
 } from "@/lib/cricket-stream";
 
 // ---------------------------------------------------------------------------
@@ -458,5 +460,100 @@ describe("first-party player document", () => {
     expect(shell).toContain('src="/api/cricket/embed?url=x"');
     expect(shell).toContain("encrypted-media");
     expect(shell).toContain("data-reelhouse-cricket-frame");
+  });
+});
+
+// matcheslinkz `/t1` publishes no CONFIG object: it calls player.load() with a
+// literal manifest URL and configures ClearKey inline. The URL is wrapped in a
+// third-party bridge that answers 403 while the CDN it forwards to serves the
+// same manifest with CORS, so the extractor must unwrap it.
+const SHAKA_PAGE = `<html><head><title>Live Stream</title></head><body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.7.1/shaka-player.ui.min.js"></script>
+<script>
+async function init() {
+  const player = controls.getPlayer();
+  player.configure({ drm: { clearKeys: {
+    'f3df7843080ae743bf865dc5fdf64c68': "567c863bc12eb74788ea74888c042e1b"
+  } } });
+  await player.load("https://dash-manifest-bridge.test/proxy?url=https%3A%2F%2Fcdn.test%2Flive%2Fenc%2Fp1%2Fout%2Fv1%2Fabc%2Fcenc.mpd");
+}
+</script></body></html>`;
+
+describe("shaka player pages", () => {
+  it("unwraps a manifest bridge to the CDN it forwards to", () => {
+    const config = extractCricketStreamConfig(SHAKA_PAGE);
+    expect(config?.streamUrl).toBe(
+      "https://cdn.test/live/enc/p1/out/v1/abc/cenc.mpd"
+    );
+    expect(config?.clearKeys).toEqual({
+      f3df7843080ae743bf865dc5fdf64c68: "567c863bc12eb74788ea74888c042e1b",
+    });
+  });
+
+  it("keeps a manifest URL that is already direct", () => {
+    const direct = SHAKA_PAGE.replace(
+      /https:\/\/dash-manifest-bridge\.test[^"]+/,
+      "https://cdn.test/a.mpd"
+    );
+    expect(extractCricketStreamConfig(direct)?.streamUrl).toBe(
+      "https://cdn.test/a.mpd"
+    );
+  });
+
+  it("ignores a page that loads over plain http", () => {
+    expect(
+      extractCricketStreamConfig(
+        SHAKA_PAGE.replace("https://dash-manifest-bridge.test", "http://dash-manifest-bridge.test")
+      )
+    ).toBeNull();
+  });
+});
+
+// matcheslinkz `/adfree?id=…`: a static shell around a JSON playlist. The match
+// id lives in its own location and the CDN URLs + ClearKey pair come from the
+// playlist, so both have to be resolved server-side.
+const WILLOW_PAGE = `<html><body><script>
+const API_BASE = 'https://willow-api.test/';
+function boot(match){ const id = getMatchIdFromUrl(); return match.drm_key + match.stream_url_alpha; }
+</script></body></html>`;
+
+const WILLOW_PLAYLIST = {
+  Matches: [
+    {
+      match_id: "B0HMH452DJ",
+      drm_key:
+        "4722382c52d4e27c56a0c59583d71573:90174c2428c052854108140800fb7db0",
+      stream_url_alpha: {
+        "Fistly Server": "https://otte.live.fly.test/a/cenc.mpd",
+        "Akamai Server": "https://akamai.test/a/cenc.mpd",
+      },
+      stream_url_bravo: { "Amazon Server": "http://insecure.test/a/cenc.mpd" },
+    },
+  ],
+};
+
+describe("willow playlist pages", () => {
+  it("reads the playlist endpoint and the match id from the page", () => {
+    expect(
+      extractWillowListSource(
+        WILLOW_PAGE,
+        "https://matcheslinkz.pages.dev/adfree?id=B0HMH452DJ"
+      )
+    ).toEqual({ apiUrl: "https://willow-api.test/", channelId: "B0HMH452DJ" });
+  });
+
+  it("prefers the page's server order and parses the ClearKey pair", () => {
+    const config = willowStreamConfig(WILLOW_PLAYLIST, "B0HMH452DJ");
+    expect(config?.streamUrl).toBe("https://akamai.test/a/cenc.mpd");
+    expect(config?.clearKeys).toEqual({
+      "4722382c52d4e27c56a0c59583d71573": "90174c2428c052854108140800fb7db0",
+    });
+  });
+
+  it("returns null for an unknown match and for a page with no playlist", () => {
+    expect(willowStreamConfig(WILLOW_PLAYLIST, "B0NOPE")).toBeNull();
+    expect(
+      extractWillowListSource("<html>no api here</html>", "https://x.test/?id=a")
+    ).toBeNull();
   });
 });

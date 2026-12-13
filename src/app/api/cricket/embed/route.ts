@@ -14,8 +14,10 @@ import {
   cricketIframeListTarget,
   extractCricketChannelSource,
   extractCricketIframeListSource,
+  extractWillowListSource,
   renderCricketFramePage,
   renderCricketPlayerPage,
+  willowStreamConfig,
   type CricketChannelSource,
   type CricketStreamConfig,
 } from "@/lib/cricket-stream";
@@ -42,6 +44,9 @@ import {
 //   • a runtime list page (tslinks/?id=…, ci365/star?id=…) reads the channel id
 //     from its OWN location, which the proxy URL never carries, so the record
 //     is resolved from the page's JSON directory server-side instead;
+//   • a playlist page (matcheslinkz /adfree?id=…) picks its match the same way,
+//     from a JSON playlist, so the match is resolved server-side too and the
+//     CDN URL + ClearKey pair become our own player instead of a black frame;
 //   • anything else is passed through sanitizeCricketHtml() and served with
 //     `sandbox allow-scripts`, so the third-party document cannot open popups,
 //     submit forms, download files or navigate this tab.
@@ -437,6 +442,26 @@ export async function GET(request: Request) {
       headers: {
         ...BASE_HEADERS,
         "Content-Security-Policy": FRAME_CSP,
+      },
+    });
+  }
+
+  // `matcheslinkz /adfree?id=…`: a shell that fetches a JSON playlist and picks
+  // the record whose `match_id` equals the `?id=` in its OWN location. Resolve
+  // the match here, then serve our player rather than the dead shell.
+  const willowSource = extractWillowListSource(html, finalUrl.href);
+  if (willowSource) {
+    const data = await fetchChannelDirectory(willowSource.apiUrl);
+    const config =
+      data === null ? null : willowStreamConfig(data, willowSource.channelId);
+    if (!config) {
+      return errorPage(502, "This cricket channel is currently unavailable.");
+    }
+    return new NextResponse(renderCricketPlayerPage(config), {
+      status: 200,
+      headers: {
+        ...BASE_HEADERS,
+        "Content-Security-Policy": PLAYER_CSP,
       },
     });
   }
