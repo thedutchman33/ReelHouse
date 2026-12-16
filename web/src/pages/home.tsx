@@ -18,7 +18,6 @@ import MyShowsRail from "@/components/media/MyShowsRail";
 import MyFeedRow from "@/components/media/MyFeedRow";
 import OttRow from "@/components/ott/OttRow";
 import MoreOnReelhouse from "@/components/home/MoreOnReelhouse";
-import { DoomsdayPromo } from "../components/home/DoomsdayPromo";
 import SafetyNotice from "@/components/common/SafetyNotice";
 import type { MediaRow as RowType, MediaSummary } from "@/types";
 import { HOME_ROW_KEYS, homeRowPath } from "@/lib/home-rows";
@@ -29,7 +28,6 @@ const ROW_EYEBROWS: Record<string, string> = {
   top10: "Ranked Today",
   topIndia: "India Rankings",
   bollywood: "From India",
-  doomsday: "Marvel Watch Order",
   anime: "Japanese Animation",
   new: "Just Arrived",
   acclaimed: "Highest Rated",
@@ -239,9 +237,6 @@ export function HomePage() {
         <Hero items={hero} />
       </div>
 
-      {/* Fixed with the navbar, flush with its right corner. */}
-      <DoomsdayPromo />
-
       <div className="red-accent relative z-10 mt-7 pb-10 sm:mt-8">
         <ContinueWatching />
         <MyShowsRail />
@@ -265,7 +260,6 @@ export function HomePage() {
             key={row.key}
             row={row}
             eyebrow={ROW_EYEBROWS[row.key]}
-            viewAllHref={row.key === "doomsday" ? "/doomsday" : undefined}
           />
         ))}
 

@@ -14,7 +14,6 @@ export const HOME_ROW_KEYS = [
   "top10",
   "topIndia",
   "bollywood",
-  "doomsday",
   "anime",
   "new",
   "acclaimed",
@@ -31,7 +30,6 @@ export const HOME_ROW_TITLES: Record<HomeRowKey, string> = {
   top10: "Top 10 Today",
   topIndia: "Top Movies in India",
   bollywood: "Bollywood",
-  doomsday: "Prepare for Doomsday",
   anime: "Anime",
   new: "New & Popular",
   acclaimed: "Critically Acclaimed",
@@ -41,19 +39,9 @@ export const HOME_ROW_TITLES: Record<HomeRowKey, string> = {
   feelgood: "Comedy & Feel-Good",
 };
 
-/**
- * Rows whose content changed while the API key stayed the same. The revision
- * is part of the path the client and the Worker both use, so a bump writes a
- * new cache entry instead of hiding the change behind an old one.
- */
-const HOME_ROW_REVISIONS: Partial<Record<HomeRowKey, number>> = {
-  doomsday: 2,
-};
-
-/** Canonical API path for one row, including its revision. */
+/** Canonical API path for one row. */
 export function homeRowPath(key: HomeRowKey): string {
-  const revision = HOME_ROW_REVISIONS[key];
-  return revision ? `/api/home/rows/${key}?rev=${revision}` : `/api/home/rows/${key}`;
+  return `/api/home/rows/${key}`;
 }
 
 export function isHomeRowKey(value: string): value is HomeRowKey {

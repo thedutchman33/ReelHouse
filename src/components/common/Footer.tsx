@@ -3,6 +3,10 @@ import Logo from "@/components/brand/Logo";
 import LazyFeedback from "@/components/feedback/LazyFeedback";
 import GmailLink from "@/components/common/GmailLink";
 import { CONTACT_EMAIL } from "@/lib/contact";
+import {
+  ChristmasFooterAtmosphereGate,
+  ChristmasFooterSceneGate,
+} from "@/components/christmas/ChristmasGate";
 
 // Footer — centered reference layout inside a floating bordered panel.
 const LINKS: { href: string; label: string }[] = [
@@ -39,7 +43,9 @@ export default function Footer() {
 
   return (
     <footer className="rh-footer red-accent relative z-10 bg-bg px-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-6 sm:px-6">
-      <div className="rounded-[26px] border border-white/[0.07] bg-[#0b0c0d] px-6 py-9 text-center shadow-[0_18px_50px_rgba(0,0,0,0.18)] sm:py-10">
+      <ChristmasFooterSceneGate />
+      <div className="relative overflow-hidden rounded-[26px] border border-white/[0.07] bg-[#0b0c0d] px-6 py-9 text-center shadow-[0_18px_50px_rgba(0,0,0,0.18)] sm:py-10">
+        <ChristmasFooterAtmosphereGate />
         <div className="flex flex-col items-center">
           <Logo className="[&_img]:h-8 sm:[&_img]:h-9" />
 

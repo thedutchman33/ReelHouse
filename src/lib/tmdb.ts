@@ -202,8 +202,8 @@ let tmdbActive = 0;
  * continuation (visible as a hung request and an intermittent 500).
  */
 async function withTmdbSlot<T>(run: () => Promise<T>): Promise<T> {
-  // Every wake-up is CPU, and a fan-out like the doomsday row queues sixteen
-  // calls through four slots, so a fixed 4 ms poll spent milliseconds just
+  // Every wake-up is CPU, and a large fan-out queues many calls through four
+  // slots, so a fixed 4 ms poll spent milliseconds just
   // re-checking. Back off to 16 ms: a slot frees when a fetch completes
   // (~150-400 ms), which is far coarser than either interval.
   let pollMs = 4;
@@ -304,58 +304,6 @@ function liveList(data: any, forcedType?: MediaType): MediaSummary[] {
 // the hero and the rows share ONE computation (and one set of TMDB fetches)
 // within a single render, instead of running the eight-request fan-out twice.
 /**
- * "Prepare for Doomsday" (reference pattern): a curated catch-up list — the
- * exact titles, in the exact order, the operator wants viewers to watch before
- * the next Avengers. Movies and series mix, so each entry carries its type.
- * Every id below was verified to resolve to exactly the title named.
- */
-const DOOMSDAY_WATCH_ORDER: { id: number; type: MediaType }[] = [
-  { id: 36657, type: "movie" }, // X-Men
-  { id: 36658, type: "movie" }, // X2: X-Men United
-  { id: 1771, type: "movie" }, // Captain America: The First Avenger
-  { id: 24428, type: "movie" }, // The Avengers
-  { id: 299536, type: "movie" }, // Avengers: Infinity War
-  { id: 299534, type: "movie" }, // Avengers: Endgame
-  { id: 84958, type: "tv" }, // Loki
-  { id: 566525, type: "movie" }, // Shang-Chi and the Legend of the Ten Rings
-  { id: 634649, type: "movie" }, // Spider-Man: No Way Home
-  { id: 453395, type: "movie" }, // Doctor Strange in the Multiverse of Madness
-  { id: 505642, type: "movie" }, // Black Panther: Wakanda Forever
-  { id: 533535, type: "movie" }, // Deadpool & Wolverine
-  { id: 822119, type: "movie" }, // Captain America: Brave New World
-  { id: 986056, type: "movie" }, // Thunderbolts*
-  { id: 617126, type: "movie" }, // The Fantastic 4: First Steps
-  { id: 969681, type: "movie" }, // Spider-Man: Brand New Day
-  { id: 213375, type: "tv" }, // VisionQuest
-];
-
-/** Map a raw /movie/{id} or /tv/{id} payload to a card summary. */
-function rawTitleSummary(raw: any, type: MediaType): MediaSummary | null {
-  if (!raw?.id) return null;
-  return {
-    id: mediaId(type, raw.id),
-    tmdbId: raw.id,
-    type,
-    title: raw.title ?? raw.name ?? "Untitled",
-    posterUrl: img(raw.poster_path, "w500"),
-    backdropUrl: img(raw.backdrop_path, "w1280"),
-    rating: raw.vote_average || undefined,
-    releaseDate: raw.release_date || raw.first_air_date || undefined,
-    genres: Array.isArray(raw.genres) ? raw.genres.map((g: any) => g.name) : [],
-    overview: raw.overview || undefined,
-  };
-}
-
-const doomsdayWatchOrder = cache(async (): Promise<MediaSummary[]> => {
-  const details = await Promise.all(
-    DOOMSDAY_WATCH_ORDER.map(({ id, type }) => tmdb(`/${type}/${id}`, {}, 60 * 60 * 24))
-  );
-  return details
-    .map((d, i) => (d ? rawTitleSummary(d, DOOMSDAY_WATCH_ORDER[i].type) : null))
-    .filter((m): m is MediaSummary => m !== null);
-});
-
-/**
  * Recency floor for genre/editorial rows — keeps sections feeling current.
  *
  * Computed per call, never at module scope: Cloudflare Workers freeze the clock
@@ -449,8 +397,6 @@ async function buildHomeRow(key: HomeRowKey): Promise<MediaRow | null> {
       }
       return rowOf(key, items);
     }
-    case "doomsday":
-      return rowOf(key, await doomsdayWatchOrder());
     case "anime": {
       // AniList-native (trending right now); TMDB discover is only the fallback.
       const anilist = await anilistTrending(18);

@@ -21,7 +21,6 @@ export type RouteMatch =
   | { name: "browse" }
   | { name: "my-list"; params: { collection?: string } }
   | { name: "trailers" }
-  | { name: "doomsday" }
   | { name: "calendar" }
   | { name: "cricket" }
   | { name: "f1" }
@@ -48,7 +47,6 @@ const ROUTES: Route[] = [
   { pattern: "/browse", match: () => ({ name: "browse" }) },
   { pattern: "/search", match: () => ({ name: "search" }) },
   { pattern: "/trailers", match: () => ({ name: "trailers" }) },
-  { pattern: "/doomsday", match: () => ({ name: "doomsday" }) },
   { pattern: "/calendar", match: () => ({ name: "calendar" }) },
   { pattern: "/cricket", match: () => ({ name: "cricket" }) },
   { pattern: "/f1", match: () => ({ name: "f1" }) },

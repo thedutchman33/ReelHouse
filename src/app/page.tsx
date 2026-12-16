@@ -21,7 +21,6 @@ const ROW_EYEBROWS: Record<string, string> = {
   top10: "Ranked Today",
   topIndia: "India Rankings",
   bollywood: "From India",
-  doomsday: "Marvel Watch Order",
   anime: "Japanese Animation",
   new: "Just Arrived",
   acclaimed: "Highest Rated",

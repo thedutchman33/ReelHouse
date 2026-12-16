@@ -23,6 +23,13 @@ import F1SectionNav from "@/components/f1/F1SectionNav";
 import CricketSectionNav from "@/components/cricket/CricketSectionNav";
 import { useLiveWindows } from "@/components/live/use-live-windows";
 import { windowIsLive } from "@/lib/live-windows";
+import {
+  ChristmasLightsGate,
+  ChristmasNavSnowGate,
+  ChristmasSantaHatGate,
+  ChristmasSnowfallGate,
+  useChristmasActive,
+} from "@/components/christmas/ChristmasGate";
 
 // ---------------------------------------------------------------------------
 // Primary navigation — reference navbar replica.
@@ -473,6 +480,8 @@ export default function Navbar({
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
+  const christmas = useChristmasActive();
   const pathname = usePathname();
   const router = useRouter();
   // Destinations already asked for; the idle prefetch must never repeat one.
@@ -550,8 +559,15 @@ export default function Navbar({
   // Back chip instead of the site navbar. /revibe brings its own sticky header
   // to match its landing-page design, so the site bar stays out of the way
   // there too (the route is still reached from the Revibe nav item).
-  if (pathname.startsWith("/watch") || pathname.startsWith("/revibe")) {
-    return <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />;
+  const onWatch = pathname.startsWith("/watch");
+  const onRevibe = pathname.startsWith("/revibe");
+  if (onWatch || onRevibe) {
+    return (
+      <>
+        {!onWatch && <ChristmasSnowfallGate />}
+        <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+      </>
+    );
   }
 
   const onF1 = pathname === "/f1" || pathname.startsWith("/f1/");
@@ -563,14 +579,21 @@ export default function Navbar({
         className="fixed inset-x-0 top-0 z-50 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-[calc(0.75rem_+_env(safe-area-inset-top))] sm:px-8 sm:pt-[calc(0.75rem_+_env(safe-area-inset-top))] lg:px-11"
       >
         <div
+          ref={barRef}
           className={`rh-glass relative z-10 mx-auto max-w-[1920px] rounded-xl border transition-all duration-300 ${
             scrolled
               ? "border-white/10 bg-[rgb(12_13_14/0.72)] shadow-[0_8px_32px_rgba(0,0,0,0.4)] backdrop-blur-xl backdrop-saturate-150"
               : "border-white/[0.06] bg-[rgb(12_13_14/0.65)] backdrop-blur-xl backdrop-saturate-150"
           }`}
         >
+          <ChristmasNavSnowGate />
           <div className="flex h-12 items-center gap-2 px-2 sm:gap-4 sm:px-5">
-            <Logo className="shrink-0 [&_img]:h-7 min-[380px]:[&_img]:h-8 sm:[&_img]:h-10" />
+            <span className="relative inline-flex shrink-0">
+              <span className={`inline-flex ${christmas ? "cx-logo-glow" : ""}`}>
+                <Logo className="shrink-0 [&_img]:h-7 min-[380px]:[&_img]:h-8 sm:[&_img]:h-10" />
+              </span>
+              <ChristmasSantaHatGate />
+            </span>
 
             <DesktopNavLinks
               pathname={pathname}
@@ -660,6 +683,8 @@ export default function Navbar({
         )}
       </header>
 
+      <ChristmasLightsGate barRef={barRef} />
+      <ChristmasSnowfallGate />
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
       <MobileTabBar pathname={pathname} onSearch={() => setSearchOpen(true)} live={live} />
     </>

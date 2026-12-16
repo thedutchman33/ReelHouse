@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import AuthProvider from "@/components/auth/AuthProvider";
 import BootSplash from "@/components/common/BootSplash";
 import PageLoader from "@/components/common/PageLoader";
@@ -8,58 +8,102 @@ import DisplaySettings from "@/components/system/DisplaySettings";
 import Navbar from "@/components/navigation/Navbar";
 import ToastHost from "@/components/common/ToastHost";
 import Footer from "@/components/common/Footer";
-import RouteSkeleton from "./components/RouteSkeleton";
-import { RouterProvider, useNavigationKey, usePathname } from "./router";
+import {
+  RouterProvider,
+  useLocationKey,
+  useNavigationPending,
+  usePathname,
+} from "./router";
+import { routeLoaders } from "./route-loaders";
 import { matchRoute } from "./routes";
 import { titleForRoute, usePageTitle } from "./lib/page-title";
 
-// Route-level code splitting. The four catalog groups are separate chunks so a
-// visit to /games never downloads the player, and the home page never downloads
-// the cricket dashboard.
-// Each route gets its own module. Previously all nine catalog routes resolved
-// to ./pages/catalog and every section route to ./pages/sections, so Rollup
-// emitted two chunks: home shipped the player, detail page, search and browse
-// filters; any section shipped the F1 dashboard, games, calendar, settings and
-// My List. Splitting the modules is what makes the lazy() boundaries real.
+// Route-level code splitting. The four catalog groups share one browse chunk
+// so a visit to /games never downloads the filters, and the home page never
+// downloads the cricket dashboard.
+//
+// Every loader also lives in route-loaders.ts: route-prefetch.ts invokes the
+// same import on hover/focus/idle, so the chunk is already loaded on click.
 const catalog = {
-  Home: lazy(() => import("./pages/home").then((m) => ({ default: m.HomePage }))),
-  Movies: lazy(() => import("./pages/browse").then((m) => ({ default: m.MoviesPage }))),
-  TvShows: lazy(() => import("./pages/browse").then((m) => ({ default: m.TvShowsPage }))),
-  Anime: lazy(() => import("./pages/browse").then((m) => ({ default: m.AnimePage }))),
-  Browse: lazy(() => import("./pages/browse").then((m) => ({ default: m.BrowsePage }))),
-  Search: lazy(() => import("./pages/search").then((m) => ({ default: m.SearchPage }))),
-  Detail: lazy(() => import("./pages/detail").then((m) => ({ default: m.DetailPage }))),
-  Watch: lazy(() => import("./pages/watch").then((m) => ({ default: m.WatchPage }))),
-  Trailers: lazy(() => import("./pages/trailers").then((m) => ({ default: m.TrailerFeedPage }))),
-  Doomsday: lazy(() => import("./pages/doomsday").then((m) => ({ default: m.DoomsdayPage }))),
+  Home: lazy(() => routeLoaders.home().then((m) => ({ default: m.HomePage }))),
+  Movies: lazy(() => routeLoaders.browse().then((m) => ({ default: m.MoviesPage }))),
+  TvShows: lazy(() => routeLoaders.browse().then((m) => ({ default: m.TvShowsPage }))),
+  Anime: lazy(() => routeLoaders.browse().then((m) => ({ default: m.AnimePage }))),
+  Browse: lazy(() => routeLoaders.browse().then((m) => ({ default: m.BrowsePage }))),
+  Search: lazy(() => routeLoaders.search().then((m) => ({ default: m.SearchPage }))),
+  Detail: lazy(() => routeLoaders.detail().then((m) => ({ default: m.DetailPage }))),
+  Watch: lazy(() => routeLoaders.watch().then((m) => ({ default: m.WatchPage }))),
+  Trailers: lazy(() => routeLoaders.trailers().then((m) => ({ default: m.TrailerFeedPage }))),
 };
 
 const sections = {
   // Cricket and ReVibe carry route-only stylesheets, so they own their modules.
-  Cricket: lazy(() => import("./pages/cricket").then((m) => ({ default: m.CricketPage }))),
-  F1: lazy(() => import("./pages/f1").then((m) => ({ default: m.F1Page }))),
-  Games: lazy(() => import("./pages/games").then((m) => ({ default: m.GamesPage }))),
-  Revibe: lazy(() => import("./pages/revibe").then((m) => ({ default: m.RevibeRoute }))),
-  WhatsNew: lazy(() => import("./pages/whats-new").then((m) => ({ default: m.WhatsNewPage }))),
-  Notifications: lazy(() => import("./pages/notifications").then((m) => ({ default: m.NotificationsRoute }))),
-  Settings: lazy(() => import("./pages/settings").then((m) => ({ default: m.SettingsPage }))),
-  MyList: lazy(() => import("./pages/my-list").then((m) => ({ default: m.MyListPage }))),
-  Calendar: lazy(() => import("./pages/calendar").then((m) => ({ default: m.CalendarPage }))),
-  Ott: lazy(() => import("./pages/ott").then((m) => ({ default: m.OttIndexPage }))),
-  OttCatalog: lazy(() => import("./pages/ott").then((m) => ({ default: m.OttCatalogPage }))),
-  WatchLive: lazy(() => import("./pages/watch-live").then((m) => ({ default: m.WatchLivePage }))),
+  Cricket: lazy(() => routeLoaders.cricket().then((m) => ({ default: m.CricketPage }))),
+  F1: lazy(() => routeLoaders.f1().then((m) => ({ default: m.F1Page }))),
+  Games: lazy(() => routeLoaders.games().then((m) => ({ default: m.GamesPage }))),
+  Revibe: lazy(() => routeLoaders.revibe().then((m) => ({ default: m.RevibeRoute }))),
+  WhatsNew: lazy(() => routeLoaders.whatsNew().then((m) => ({ default: m.WhatsNewPage }))),
+  Notifications: lazy(() =>
+    routeLoaders.notifications().then((m) => ({ default: m.NotificationsRoute }))
+  ),
+  Settings: lazy(() => routeLoaders.settings().then((m) => ({ default: m.SettingsPage }))),
+  MyList: lazy(() => routeLoaders.myList().then((m) => ({ default: m.MyListPage }))),
+  Calendar: lazy(() => routeLoaders.calendar().then((m) => ({ default: m.CalendarPage }))),
+  Ott: lazy(() => routeLoaders.ott().then((m) => ({ default: m.OttIndexPage }))),
+  OttCatalog: lazy(() => routeLoaders.ott().then((m) => ({ default: m.OttCatalogPage }))),
+  WatchLive: lazy(() => routeLoaders.watchLive().then((m) => ({ default: m.WatchLivePage }))),
 };
 
 const misc = {
-  Static: lazy(() => import("./pages/misc").then((m) => ({ default: m.StaticPage }))),
-  Auth: lazy(() => import("./pages/misc").then((m) => ({ default: m.AuthPage }))),
-  NotFound: lazy(() => import("./pages/misc").then((m) => ({ default: m.NotFoundPage }))),
-  Install: lazy(() => import("./pages/install").then((m) => ({ default: m.InstallPage }))),
+  Static: lazy(() => routeLoaders.misc().then((m) => ({ default: m.StaticPage }))),
+  Auth: lazy(() => routeLoaders.misc().then((m) => ({ default: m.AuthPage }))),
+  NotFound: lazy(() => routeLoaders.misc().then((m) => ({ default: m.NotFoundPage }))),
+  Install: lazy(() => routeLoaders.install().then((m) => ({ default: m.InstallPage }))),
 };
+
+/**
+ * Minimal fallback used only when a route has to suspend outside a transition
+ * (for example a cold deep link before the splash lifts). The real page
+ * skeletons now live inside each page, under its own header.
+ */
+function RouteFallback() {
+  return (
+    <div
+      className="min-h-[calc(100dvh-var(--rh-nav-h))]"
+      aria-busy="true"
+      aria-label="Loading page"
+    />
+  );
+}
+
+/**
+ * Thin top bar that appears only if a navigation transition is still waiting
+ * after a short delay, so fast/prefetched transitions never flash anything.
+ */
+function RouteProgress() {
+  const pending = useNavigationPending();
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!pending) {
+      setVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisible(true), 120);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
+
+  if (!pending || !visible) return null;
+  return (
+    <div className="rh-route-progress" aria-hidden="true">
+      <span />
+    </div>
+  );
+}
 
 function RouteView() {
   const pathname = usePathname();
-  const navigationKey = useNavigationKey();
+  const locationKey = useLocationKey();
   const match = matchRoute(pathname);
   usePageTitle(titleForRoute(match));
 
@@ -94,9 +138,6 @@ function RouteView() {
       break;
     case "trailers":
       element = <catalog.Trailers />;
-      break;
-    case "doomsday":
-      element = <catalog.Doomsday />;
       break;
     case "calendar":
       element = <sections.Calendar />;
@@ -146,8 +187,11 @@ function RouteView() {
   }
 
   return (
-    <Suspense fallback={<RouteSkeleton match={match} />}>
-      <div key={navigationKey} className="contents">
+    <Suspense fallback={<RouteFallback />}>
+      {/* Opacity-only fade, matching the Next template: it is safe for the
+          watch page's fixed backdrop. Keyed by path+search so param changes
+          remount the page and replay the fade. */}
+      <div key={locationKey} className="animate-route-fade motion-reduce:animate-none">
         {element}
       </div>
     </Suspense>
@@ -186,9 +230,10 @@ function AppShell() {
     <>
       <BootSplash />
       <DisplaySettings />
-      {/* The SPA shows route-shaped skeletons; the old full-screen wordmark
-          overlay would cover them (and the shell is not remounted any more). */}
+      {/* The SPA uses page-level skeletons and a thin route progress bar; the
+          full-screen wordmark overlay stays off. */}
       <PageLoader showOverlay={false} />
+      <RouteProgress />
       <ResourceHints />
       <LibrarySync />
       <Navbar />

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { apiGet, peekApiCache } from "@/lib/api-cache";
 import FilterBar, { DiscoveryToggles } from "@/components/browse/FilterBar";
 import IndustryToggle from "@/components/browse/IndustryToggle";
 import MediaGrid from "@/components/media/MediaGrid";
@@ -9,6 +10,7 @@ import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, SearchIcon } from "@/comp
 import {
   AGE_RATING_OPTIONS,
   BROWSE_PAGES_PER_VIEW,
+  browseApiPath,
   browseHref,
   countActiveFilters,
   DEFAULT_INDUSTRY,
@@ -16,6 +18,7 @@ import {
   DURATION_OPTIONS,
   LANGUAGE_OPTIONS,
   parseBrowseFilters,
+  searchApiPath,
   searchParamsToRecord,
   SORT_OPTIONS,
   type BrowseFilters,
@@ -46,6 +49,28 @@ const CARD_GRID_CLASS =
   "grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6";
 
 const EMPTY_PAGE: Paged = { items: [], page: 1, totalPages: 0 };
+
+type RawBrowsePayload = {
+  items?: MediaSummary[];
+  page?: number;
+  totalPages?: number;
+  results?: MediaSummary[];
+};
+
+function normalizeBrowsePayload(
+  raw: RawBrowsePayload,
+  searching: boolean,
+  fallbackPage: number
+): Paged {
+  if (searching) {
+    return { items: raw.results ?? [], page: 1, totalPages: 0 };
+  }
+  return {
+    items: raw.items ?? [],
+    page: raw.page ?? fallbackPage,
+    totalPages: raw.totalPages ?? 0,
+  };
+}
 
 type FilterChip = { key: string; label: string; clear: Partial<BrowseFilters> };
 
@@ -146,8 +171,6 @@ export default function BrowseClient({
   // value drives the input so typing never feels gated.
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [page, setPage] = useState<Paged>(EMPTY_PAGE);
-  const [loading, setLoading] = useState(true);
   // 768-1023px: the filter panel collapses behind a button. From lg it is the
   // sticky left column. Phones (<768) get a bottom sheet instead, so the grid
   // is not pushed a full screen down by an inline panel.
@@ -155,6 +178,29 @@ export default function BrowseClient({
   const [sheetOpen, setSheetOpen] = useState(false);
   const reqId = useRef(0);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  const query = debouncedSearch.trim();
+  const searching = query.length > 0;
+  const apiPath = searching
+    ? searchApiPath(query, filters.type)
+    : browseApiPath(filters);
+
+  // The grid starts from the shared session cache when the route was
+  // prefetched or visited before, so a remount paints the real cards at once.
+  const [pageState, setPageState] = useState<{
+    path: string;
+    page: Paged;
+    loading: boolean;
+  }>(() => {
+    const cached = peekApiCache<RawBrowsePayload>(apiPath);
+    return {
+      path: apiPath,
+      page: cached
+        ? normalizeBrowsePayload(cached.value, searching, filters.page)
+        : EMPTY_PAGE,
+      loading: !cached,
+    };
+  });
 
   // Phone filter sheet: lock the page behind it and close on Escape.
   useEffect(() => {
@@ -221,67 +267,59 @@ export default function BrowseClient({
     return () => window.clearTimeout(t);
   }, [search]);
 
-  const query = debouncedSearch.trim();
-  const searching = query.length > 0;
-
-  // Fetch whenever the filter state or the search query changes.
+  // Fetch whenever the filter path or search query changes. A cached result
+  // paints immediately; a stale one revalidates in the background. Only a
+  // path with no cached data dims the previous grid (and shows placeholder
+  // cards when the grid is empty).
   useEffect(() => {
     const id = ++reqId.current;
     const controller = new AbortController();
-    setLoading(true);
+    const cached = peekApiCache<RawBrowsePayload>(apiPath);
 
-    const settle = (data: Paged) => {
-      if (id !== reqId.current) return; // a newer change superseded us
-      setPage(data);
-      setLoading(false);
-    };
-    const fail = (err: unknown) => {
-      if ((err as Error)?.name === "AbortError") return;
-      if (id !== reqId.current) return;
-      setPage(EMPTY_PAGE);
-      setLoading(false);
-    };
-
-    if (searching) {
-      const sqs = new URLSearchParams({ q: query });
-      if (filters.type !== "all") sqs.set("type", filters.type);
-      fetch(`/api/search?${sqs.toString()}`, { signal: controller.signal })
-        .then((res) => res.json())
-        .then((data: { results?: MediaSummary[] }) =>
-          settle({ items: data.results ?? [], page: 1, totalPages: 0 })
-        )
-        .catch(fail);
+    if (cached) {
+      setPageState((prev) =>
+        prev.path === apiPath && !prev.loading
+          ? prev
+          : {
+              path: apiPath,
+              page: normalizeBrowsePayload(cached.value, searching, filters.page),
+              loading: false,
+            }
+      );
     } else {
-      const qs = new URLSearchParams({ type: filters.type });
-      for (const genre of filters.genres) qs.append("genre", genre);
-      if (filters.provider) qs.set("provider", String(filters.provider));
-      if (filters.year) qs.set("year", String(filters.year));
-      if (!filters.year && filters.decade) qs.set("decade", String(filters.decade));
-      if (filters.ageRating) qs.set("age", filters.ageRating);
-      if (filters.duration) qs.set("duration", filters.duration);
-      if (filters.language) qs.set("language", filters.language);
-      if (filters.hideAnime) qs.set("hide_anime", "1");
-      if (filters.select) qs.set("select", "1");
-      if (filters.family) qs.set("family", "1");
-      if (filters.award) qs.set("award", "1");
-      if (filters.sort !== DEFAULT_SORT) qs.set("sort", filters.sort);
-      if (filters.industry !== "hollywood") qs.set("industry", filters.industry);
-      if (filters.page > 1) qs.set("page", String(filters.page));
-
-      fetch(`/api/browse?${qs.toString()}`, { signal: controller.signal })
-        .then((res) => res.json())
-        .then((data: Paged) =>
-          settle({
-            items: data.items ?? [],
-            page: data.page ?? filters.page,
-            totalPages: data.totalPages ?? 0,
-          })
-        )
-        .catch(fail);
+      setPageState((prev) => ({
+        path: apiPath,
+        page: prev.page,
+        loading: true,
+      }));
     }
 
+    apiGet<RawBrowsePayload>(apiPath, controller.signal)
+      .then((raw) => {
+        if (id !== reqId.current || controller.signal.aborted) return;
+        setPageState({
+          path: apiPath,
+          page: normalizeBrowsePayload(raw, searching, filters.page),
+          loading: false,
+        });
+      })
+      .catch((err: unknown) => {
+        if ((err as Error)?.name === "AbortError") return;
+        if (id !== reqId.current || controller.signal.aborted) return;
+        const fallback = peekApiCache<RawBrowsePayload>(apiPath);
+        if (fallback) {
+          setPageState({
+            path: apiPath,
+            page: normalizeBrowsePayload(fallback.value, searching, filters.page),
+            loading: false,
+          });
+          return;
+        }
+        setPageState({ path: apiPath, page: EMPTY_PAGE, loading: false });
+      });
+
     return () => controller.abort();
-  }, [filters, searching, query]);
+  }, [apiPath]);
 
   // Keep the URL shareable without triggering a navigation.
   useEffect(() => {
@@ -296,6 +334,19 @@ export default function BrowseClient({
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }, [filters.page]);
+
+  // A path change with a cached result swaps to it at once; without a cache
+  // the previous grid stays dimmed until the request lands.
+  const cachedForPath =
+    pageState.path === apiPath ? undefined : peekApiCache<RawBrowsePayload>(apiPath);
+  const page =
+    pageState.path === apiPath
+      ? pageState.page
+      : cachedForPath
+        ? normalizeBrowsePayload(cachedForPath.value, searching, filters.page)
+        : pageState.page;
+  const loading =
+    pageState.path === apiPath ? pageState.loading : !cachedForPath;
 
   // 7reels loads eight TMDB pages per view, so Next moves the page param by 8
   // (1 -> 9 -> 17). Anime's AniList source stays one page at a time.

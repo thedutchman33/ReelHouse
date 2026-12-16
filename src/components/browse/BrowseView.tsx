@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import BrowseClient from "@/components/browse/BrowseClient";
 import type { BrowseType } from "@/lib/browse";
-import { featuredProviders } from "@/lib/provider-logos";
-import { getBrowseOptions, getWatchProviders, type WatchProvider } from "@/lib/tmdb";
+import { getBrowseOptions, type WatchProvider } from "@/lib/tmdb";
 
 // ---------------------------------------------------------------------------
 // Shared browse screen — now a PRERENDERED SHELL.
@@ -17,7 +16,7 @@ import { getBrowseOptions, getWatchProviders, type WatchProvider } from "@/lib/t
 // type pinned.
 // ---------------------------------------------------------------------------
 
-export default async function BrowseView({
+export default function BrowseView({
   type,
   title,
   subtitle,
@@ -27,16 +26,10 @@ export default async function BrowseView({
   type: BrowseType;
   title: string;
   subtitle: string;
-  /**
-   * SPA callers pass the Worker's provider directory. The Cloudflare bundle
-   * cannot resolve the server-only TMDB call, so without this the OTT section
-   * is hidden there. Next callers omit it and keep the server-rendered list.
-   */
-  providers?: WatchProvider[];
+  /** Curated, priority-ordered provider list shared with the home rail. */
+  providers: WatchProvider[];
 }) {
   const options = getBrowseOptions(type);
-  const resolvedProviders =
-    providers ?? featuredProviders(await getWatchProviders("US"));
 
   return (
     <div className="relative isolate min-h-[100dvh] overflow-hidden">
@@ -55,7 +48,7 @@ export default async function BrowseView({
             subtitle={subtitle}
             genres={options.genres}
             years={options.years}
-            providers={resolvedProviders}
+            providers={providers}
           />
         </Suspense>
       </div>

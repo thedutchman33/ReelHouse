@@ -13,14 +13,16 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useTransition,
   type AnchorHTMLAttributes,
   type ReactNode,
   type Ref,
 } from "react";
-import { prefetchApi } from "./lib/api";
+import { prefetchRoute } from "./route-prefetch";
 
 export interface RouterState {
   pathname: string;
@@ -34,6 +36,8 @@ interface RouterContextValue extends RouterState {
    * /movie/1 to /movie/2 remounts the page without remounting the app shell.
    */
   navigationKey: number;
+  /** True while a navigation transition is waiting for the next route. */
+  pending: boolean;
   navigate: (href: string, options?: { replace?: boolean; scroll?: boolean }) => void;
   back: () => void;
   prefetch: (href: string) => void;
@@ -52,63 +56,128 @@ function readLocation(): RouterState {
   };
 }
 
+function currentLocationHref(): string {
+  if (typeof window === "undefined") return "";
+  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+}
+
+function stateHref(state: RouterState): string {
+  return `${state.pathname}${state.search}${state.hash}`;
+}
+
 export function RouterProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<RouterState>(readLocation);
   // Bumped on every navigation so route components remount when only the path
   // changes between two matches of the same pattern (e.g. /movie/1 → /movie/2).
   const [nonce, setNonce] = useState(0);
+  const [isPending, startTransition] = useTransition();
+  const scrollPositions = useRef(new Map<string, number>());
+  const scrollIntent = useRef<
+    { type: "top" } | { type: "restore"; y: number } | null
+  >(null);
+
+  // The router restores history scroll positions itself after the destination
+  // commits, so the browser must not race it with its own restoration.
+  useEffect(() => {
+    if (!("scrollRestoration" in window.history)) return;
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => {
+      window.history.scrollRestoration = previous;
+    };
+  }, []);
+
+  // Remember where the viewer was on each location for back/forward.
+  useEffect(() => {
+    const save = () => {
+      scrollPositions.current.set(currentLocationHref(), window.scrollY);
+    };
+    window.addEventListener("scroll", save, { passive: true });
+    window.addEventListener("pagehide", save);
+    save();
+    return () => {
+      window.removeEventListener("scroll", save);
+      window.removeEventListener("pagehide", save);
+    };
+  }, []);
 
   useEffect(() => {
     const sync = () => {
-      setState(readLocation());
-      setNonce((n) => n + 1);
+      const href = currentLocationHref();
+      scrollIntent.current = {
+        type: "restore",
+        y: scrollPositions.current.get(href) ?? 0,
+      };
+      startTransition(() => {
+        setState(readLocation());
+        setNonce((n) => n + 1);
+      });
     };
     window.addEventListener("popstate", sync);
     // The app's own <a href> links (rendered outside the Link shim) must not
     // cause a full reload either.
     return () => window.removeEventListener("popstate", sync);
-  }, []);
+  }, [startTransition]);
 
   const navigate = useCallback(
     (href: string, options?: { replace?: boolean; scroll?: boolean }) => {
       const url = new URL(href, window.location.origin);
       const next = `${url.pathname}${url.search}${url.hash}`;
-      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      const current = currentLocationHref();
       if (next === current) {
         // Same URL: mimic Next's behaviour of re-rendering without a reload.
-        setState(readLocation());
-        setNonce((n) => n + 1);
+        startTransition(() => {
+          setState(readLocation());
+          setNonce((n) => n + 1);
+        });
         return;
       }
+      scrollPositions.current.set(current, window.scrollY);
       window.history[options?.replace ? "replaceState" : "pushState"](null, "", next);
-      setState(readLocation());
-      setNonce((n) => n + 1);
-      if (options?.scroll !== false) {
-        // The app relies on route-level scroll reset (Next did this itself).
-        window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
-      }
+      scrollIntent.current =
+        options?.scroll === false ? null : { type: "top" };
+      // A transition keeps the current page on screen while the next lazy route
+      // (chunk + component) becomes ready, instead of swapping in a fallback.
+      startTransition(() => {
+        setState(readLocation());
+        setNonce((n) => n + 1);
+      });
     },
-    []
+    [startTransition]
   );
 
   const back = useCallback(() => window.history.back(), []);
 
-  // Next prefetched RSC payloads; here the equivalent is warming the data the
-  // route will need. The route table registers a loader per pattern, and this
-  // simply asks the browser for the JSON the page will fetch anyway.
+  // Warm the route's JS chunk and the JSON it will request. The old
+  // <link rel="prefetch" as="fetch"> only downloaded the SPA HTML shell.
   const prefetch = useCallback((href: string) => {
-    const url = new URL(href, window.location.origin);
-    const link = document.createElement("link");
-    link.rel = "prefetch";
-    link.as = "fetch";
-    link.href = url.pathname + url.search;
-    link.crossOrigin = "anonymous";
-    document.head.appendChild(link);
+    prefetchRoute(href);
   }, []);
 
+  // Apply the scroll change only after the destination has committed to the
+  // DOM, so the page never jumps to the top while the old page is still shown.
+  const locationHref = stateHref(state);
+  useLayoutEffect(() => {
+    const intent = scrollIntent.current;
+    if (!intent) return;
+    scrollIntent.current = null;
+    window.scrollTo({
+      top: intent.type === "restore" ? intent.y : 0,
+      left: 0,
+      behavior: "instant" as ScrollBehavior,
+    });
+  }, [locationHref, nonce]);
+
   const value = useMemo<RouterContextValue>(
-    () => ({ ...state, navigationKey: nonce, navigate, back, prefetch }),
-    [state, nonce, navigate, back, prefetch]
+    () => ({
+      ...state,
+      navigationKey: nonce,
+      pending: isPending,
+      navigate,
+      back,
+      prefetch,
+    }),
+    [state, nonce, isPending, navigate, back, prefetch]
   );
 
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;
@@ -126,6 +195,17 @@ export function usePathname(): string {
 
 export function useNavigationKey(): number {
   return useRouterContext().navigationKey;
+}
+
+/** Path + search of the committed route, used as the page-transition key. */
+export function useLocationKey(): string {
+  const { pathname, search } = useRouterContext();
+  return `${pathname}${search}`;
+}
+
+/** True while a navigation transition is still waiting for the next route. */
+export function useNavigationPending(): boolean {
+  return useRouterContext().pending;
 }
 
 export function useSearchParams(): URLSearchParams {
@@ -177,21 +257,6 @@ type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
  * no-JS all behave), and upgrades plain left-clicks to client-side navigation.
  * Modified clicks and external URLs are deliberately left to the browser.
  */
-/** The JSON endpoint for a two-segment detail URL, or null. */
-function mediaApiPath(href: string): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const url = new URL(href, window.location.origin);
-    if (url.origin !== window.location.origin) return null;
-    const match = /^\/(movie|tv|anime)\/([^/?#]+)\/?$/.exec(url.pathname);
-    return match
-      ? `/api/media/${match[1]}/${decodeURIComponent(match[2])}`
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 export function Link({
   href,
   prefetch,
@@ -208,29 +273,34 @@ export function Link({
   ...rest
 }: LinkProps) {
   const { navigate, prefetch: warm } = useRouterContext();
-  const dataPrefetchTimer = useRef<number | null>(null);
+  const prefetchTimer = useRef<number | null>(null);
 
-  const cancelDataPrefetch = useCallback(() => {
-    if (dataPrefetchTimer.current !== null) {
-      window.clearTimeout(dataPrefetchTimer.current);
-      dataPrefetchTimer.current = null;
+  const cancelPrefetch = useCallback(() => {
+    if (prefetchTimer.current !== null) {
+      window.clearTimeout(prefetchTimer.current);
+      prefetchTimer.current = null;
     }
   }, []);
 
-  const warmDetailData = useCallback(
+  // Warm the destination's JS chunk and JSON after a short hover, and at once
+  // on keyboard focus or touch/pointer down. Replaces the old detail-only
+  // /api/media prefetch.
+  const warmRoute = useCallback(
     (delay = 120) => {
-      const path = mediaApiPath(href);
-      if (!path) return;
-      cancelDataPrefetch();
-      dataPrefetchTimer.current = window.setTimeout(() => {
-        dataPrefetchTimer.current = null;
-        prefetchApi(path);
+      cancelPrefetch();
+      if (delay <= 0) {
+        warm(href);
+        return;
+      }
+      prefetchTimer.current = window.setTimeout(() => {
+        prefetchTimer.current = null;
+        warm(href);
       }, delay);
     },
-    [href, cancelDataPrefetch]
+    [href, warm, cancelPrefetch]
   );
 
-  useEffect(() => () => cancelDataPrefetch(), [cancelDataPrefetch]);
+  useEffect(() => () => cancelPrefetch(), [cancelPrefetch]);
   useEffect(() => {
     if (prefetch) warm(href);
   }, [prefetch, href, warm]);
@@ -242,23 +312,23 @@ export function Link({
       target={target}
       onMouseEnter={(event) => {
         onMouseEnter?.(event);
-        warmDetailData();
+        warmRoute();
       }}
       onMouseLeave={(event) => {
         onMouseLeave?.(event);
-        cancelDataPrefetch();
+        cancelPrefetch();
       }}
       onFocus={(event) => {
         onFocus?.(event);
-        warmDetailData(0);
+        warmRoute(0);
       }}
       onBlur={(event) => {
         onBlur?.(event);
-        cancelDataPrefetch();
+        cancelPrefetch();
       }}
       onPointerDown={(event) => {
         onPointerDown?.(event);
-        warmDetailData(0);
+        warmRoute(0);
       }}
       onClick={(event) => {
         onClick?.(event);

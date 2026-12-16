@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import BrowseView from "@/components/browse/BrowseView";
+import BrowseView from "@/components/browse/BrowseServerView";
 
 // ISR: the shell (genre/year options + provider list) refreshes every six
 // hours; the results grid is fetched client-side from /api/browse, which is

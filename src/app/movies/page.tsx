@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import BrowseView from "@/components/browse/BrowseView";
+import BrowseView from "@/components/browse/BrowseServerView";
 
 // ISR: TMDB data moves on TMDB's clock — revalidate in the background,
 // serve the cached page from the CDN edge (the reference's 25ms TTFB).

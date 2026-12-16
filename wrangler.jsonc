@@ -40,8 +40,8 @@
     "directory": "./web-dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    // /revibe and /doomsday are client routes with their own Open Graph card:
-    // the Worker rewrites those pages' preview tags before returning index.html
+    // /revibe is a client route with its own Open Graph card: the Worker
+    // rewrites that page's preview tags before returning index.html
     // (worker/index.ts). Every other route still goes straight to the asset
     // layer, free of Worker invocations.
     // Restricted titles are listed explicitly: without these entries the asset
@@ -57,9 +57,7 @@
       "/watch/movie/1286656",
       "/watch/movie/1286656/",
       "/revibe",
-      "/revibe/",
-      "/doomsday",
-      "/doomsday/"
+      "/revibe/"
     ]
   },
   // Custom domains for the apex and www. Cloudflare owns the DNS records for

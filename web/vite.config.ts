@@ -68,23 +68,46 @@ function staticHeadersPlugin(): Plugin {
       // written once the bundle exists. A phone pays for the font swap on the
       // first paint otherwise; the preload puts the request beside the CSS
       // instead of behind it. Desktop rendering is unchanged.
+      //
+      // Also modulepreload the shared browse route chunk, which serves the
+      // three primary catalog tabs (/movies, /tv-shows, /anime). Other routes
+      // are warmed on hover/focus and during idle, so they are not forced onto
+      // every deep link's critical path.
       const htmlPath = path.join(outDir, "index.html");
       if (!fs.existsSync(htmlPath)) return;
       const assetsDir = path.join(outDir, "assets");
       if (!fs.existsSync(assetsDir)) return;
-      const faces = fs
-        .readdirSync(assetsDir)
-        .filter((file) => /^(Inter-latin|BebasNeue-latin)-.+\.woff2$/.test(file));
-      if (!faces.length) return;
-      const tags = faces
-        .map(
+      const files = fs.readdirSync(assetsDir);
+      const faces = files.filter((file) =>
+        /^(Inter-latin|BebasNeue-latin)-.+\.woff2$/.test(file)
+      );
+      const routeChunks = files
+        .filter((file) => {
+          if (!file.endsWith(".js")) return false;
+          // Match only browse-<hash>, not shared chunks with similar prefixes.
+          const base = file.slice(0, file.lastIndexOf("-"));
+          return base === "browse";
+        })
+        .sort();
+      const tags: string[] = [
+        ...faces.map(
           (file) =>
             `    <link rel="preload" href="/assets/${file}" as="font" type="font/woff2" crossorigin />`
-        )
-        .join("\n");
+        ),
+        ...routeChunks.map(
+          (file) =>
+            `    <link rel="modulepreload" crossorigin href="/assets/${file}" />`
+        ),
+      ];
+      if (!tags.length) return;
       const html = fs.readFileSync(htmlPath, "utf8");
-      if (!html.includes('rel="preload" as="font"')) {
-        fs.writeFileSync(htmlPath, html.replace("</head>", `${tags}\n  </head>`), "utf8");
+      const missing = tags.filter((tag) => !html.includes(tag));
+      if (missing.length) {
+        fs.writeFileSync(
+          htmlPath,
+          html.replace("</head>", `${missing.join("\n")}\n  </head>`),
+          "utf8"
+        );
       }
     },
   };

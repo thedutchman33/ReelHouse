@@ -1,89 +1,38 @@
 // ---------------------------------------------------------------------------
-// API client.
+// API client hook for the Cloudflare SPA.
 //
-// Every page fetches JSON from the same-origin Worker endpoints that replaced
-// the Next.js route handlers. Three rules keep the client cheap:
+// The session cache and request dedupe live in @/lib/api-cache so the shared
+// browse grid reads and writes the same entries. This module adds the React
+// hook on top:
 //
-//   1. Responses are cached in a module-level Map for the session, so moving
-//      between /movies and /movie/603 and back does not refetch.
-//   2. Concurrent requests for the same URL share one in-flight promise
-//      (deduplication), which is what stops a rail and its detail page from
-//      issuing the same TMDB call twice.
-//   3. Every request is abortable, so navigating away cancels the work.
+//   • Cache-first: an entry is read synchronously during render, so revisiting
+//     a route paints real data immediately instead of flashing a skeleton.
+//   • Stale-while-revalidate: an old entry stays on screen while a fresh copy
+//     loads in the background.
+//   • Every request is abortable, so navigating away cancels the work.
 // ---------------------------------------------------------------------------
 import { useEffect, useRef, useState } from "react";
+import {
+  ApiError,
+  DEFAULT_API_CACHE_TTL_MS,
+  apiGet,
+  getCachedApi,
+  invalidateApiCache,
+  peekApiCache,
+  prefetchApi,
+} from "@/lib/api-cache";
 
-const memory = new Map<string, { at: number; value: unknown }>();
-const inflight = new Map<string, Promise<unknown>>();
-
-/** Session cache lifetime for a page-level fetch. */
-const MEMORY_TTL_MS = 60_000;
+export {
+  ApiError,
+  apiGet,
+  getCachedApi,
+  invalidateApiCache,
+  peekApiCache,
+  prefetchApi,
+};
 
 /** A stuck API request must not leave a page on its skeleton forever. */
 const REQUEST_TIMEOUT_MS = 20_000;
-
-export class ApiError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
-
-/**
- * Warm the session cache for a route the pointer is about to open. The
- * detail page calls the same path through useApi, so a prefetched title is
- * already resolved by the time the click happens.
- */
-export function prefetchApi(path: string): void {
-  void apiGet(path).catch(() => {
-    // Prefetch is best-effort; the real navigation will surface errors.
-  });
-}
-
-/**
- * Fetch `path`, reusing the session cache for at most `maxAgeMs`.
- *
- * The default suits catalogue data. A route whose payload an operator edits
- * directly (the live server lists) passes a short window instead, so the edit
- * reaches an open tab without a reload.
- */
-export async function apiGet<T>(
-  path: string,
-  signal?: AbortSignal,
-  maxAgeMs: number = MEMORY_TTL_MS
-): Promise<T> {
-  const cached = memory.get(path);
-  if (cached && Date.now() - cached.at < maxAgeMs) return cached.value as T;
-
-  const existing = inflight.get(path);
-  if (existing) return existing as Promise<T>;
-
-  const request = (async () => {
-    const response = await fetch(path, {
-      signal,
-      headers: { Accept: "application/json" },
-      credentials: "same-origin",
-      // A title that failed before the AniList relay existed may still be
-      // sitting in the browser cache as a 404. Revalidate media details so a
-      // recovered response can replace it; the in-memory cache still absorbs
-      // repeat views during the session.
-      cache: path.startsWith("/api/media/") ? "no-cache" : "default",
-    });
-    if (!response.ok) {
-      throw new ApiError(response.status, `Request failed: ${response.status}`);
-    }
-    const value = (await response.json()) as T;
-    memory.set(path, { at: Date.now(), value });
-    return value;
-  })();
-
-  inflight.set(path, request);
-  try {
-    return (await request) as T;
-  } finally {
-    inflight.delete(path);
-  }
-}
 
 export interface QueryState<T> {
   data: T | null;
@@ -94,77 +43,99 @@ export interface QueryState<T> {
 }
 
 /**
- * Fetch `path` (or skip when null) and expose loading/error state.
+ * Read `path` (or skip when null) from the synchronous session cache and
+ * revalidate when the entry is missing or older than `maxAgeMs`.
  * `refreshToken` forces a refetch without changing the URL.
  */
 export function useApi<T>(
   path: string | null,
   refreshToken = 0,
-  maxAgeMs: number = MEMORY_TTL_MS
+  maxAgeMs: number = DEFAULT_API_CACHE_TTL_MS
 ): QueryState<T> {
-  const [state, setState] = useState<QueryState<T>>({
-    data: null,
-    error: null,
-    loading: Boolean(path),
-    initial: Boolean(path),
-  });
+  const [, setVersion] = useState(0);
+  const [errorState, setErrorState] = useState<{
+    key: string;
+    error: ApiError | null;
+  }>({ key: path ?? "", error: null });
   const mounted = useRef(true);
 
   useEffect(() => {
     mounted.current = true;
     if (!path) {
-      setState({ data: null, error: null, loading: false, initial: false });
+      setErrorState({ key: "", error: null });
       return;
     }
+
+    const cached = peekApiCache<T>(path);
+    const isFresh =
+      cached !== undefined &&
+      refreshToken === 0 &&
+      Date.now() - cached.at < maxAgeMs;
+    if (isFresh) {
+      setErrorState((prev) =>
+        prev.key === path && prev.error ? { key: path, error: null } : prev
+      );
+      return;
+    }
+
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => {
+    const timeoutId = window.setTimeout(() => {
       if (!mounted.current) return;
       controller.abort();
-      setState((prev) => ({
-        data: prev.data,
-        error: new ApiError(0, "Request timed out"),
-        loading: false,
-        initial: false,
-      }));
+      // A stale cached value can stay on screen; only report a timeout when
+      // there is nothing to show.
+      if (!peekApiCache<T>(path)) {
+        setErrorState({
+          key: path,
+          error: new ApiError(0, "Request timed out"),
+        });
+      }
     }, REQUEST_TIMEOUT_MS);
-    setState((prev) => ({
-      ...prev,
-      loading: true,
-      initial: prev.data === null,
-      error: null,
-    }));
-    apiGet<T>(path, controller.signal, maxAgeMs)
-      .then((data) => {
-        window.clearTimeout(timeout);
+
+    apiGet<T>(path, controller.signal, refreshToken > 0 ? 0 : maxAgeMs)
+      .then(() => {
+        window.clearTimeout(timeoutId);
         if (!mounted.current || controller.signal.aborted) return;
-        setState({ data, error: null, loading: false, initial: false });
+        setErrorState((prev) =>
+          prev.key === path && prev.error ? { key: path, error: null } : prev
+        );
+        setVersion((version) => version + 1);
       })
       .catch((error: unknown) => {
-        window.clearTimeout(timeout);
+        window.clearTimeout(timeoutId);
         if (!mounted.current || controller.signal.aborted) return;
         if (error instanceof DOMException && error.name === "AbortError") return;
-        setState((prev) => ({
-          data: prev.data,
+        // Stale-while-revalidate: keep a stale cached value when a refresh
+        // fails, rather than replacing a working page with an error state.
+        if (peekApiCache<T>(path)) return;
+        setErrorState({
+          key: path,
           error:
             error instanceof ApiError
               ? error
               : new ApiError(0, "Network request failed"),
-          loading: false,
-          initial: false,
-        }));
+        });
       });
+
     return () => {
       mounted.current = false;
-      window.clearTimeout(timeout);
+      window.clearTimeout(timeoutId);
       controller.abort();
     };
   }, [path, refreshToken, maxAgeMs]);
 
-  return state;
+  const entry = path ? peekApiCache<T>(path) : undefined;
+  const error = path && errorState.key === path ? errorState.error : null;
+  const loading = Boolean(path) && !entry && !error;
+
+  return {
+    data: entry ? entry.value : null,
+    error,
+    loading,
+    initial: loading,
+  };
 }
 
 export function invalidate(pathPrefix: string): void {
-  for (const key of memory.keys()) {
-    if (key.startsWith(pathPrefix)) memory.delete(key);
-  }
+  invalidateApiCache(pathPrefix);
 }

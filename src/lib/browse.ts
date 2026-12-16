@@ -303,6 +303,36 @@ export function countActiveFilters(filters: BrowseFilters): number {
  * Defaults are omitted so a pristine view has a clean URL, and any change resets
  * paging — page 4 of "Action" is meaningless once the genre changes.
  */
+/**
+ * Build the JSON endpoint for a filter set. Shared by BrowseClient and the SPA
+ * route prefetcher so both use the same cache key.
+ */
+export function browseApiPath(filters: BrowseFilters): string {
+  const qs = new URLSearchParams({ type: filters.type });
+  for (const genre of filters.genres) qs.append("genre", genre);
+  if (filters.provider) qs.set("provider", String(filters.provider));
+  if (filters.year) qs.set("year", String(filters.year));
+  if (!filters.year && filters.decade) qs.set("decade", String(filters.decade));
+  if (filters.ageRating) qs.set("age", filters.ageRating);
+  if (filters.duration) qs.set("duration", filters.duration);
+  if (filters.language) qs.set("language", filters.language);
+  if (filters.hideAnime) qs.set("hide_anime", "1");
+  if (filters.select) qs.set("select", "1");
+  if (filters.family) qs.set("family", "1");
+  if (filters.award) qs.set("award", "1");
+  if (filters.sort !== DEFAULT_SORT) qs.set("sort", filters.sort);
+  if (filters.industry !== "hollywood") qs.set("industry", filters.industry);
+  if (filters.page > 1) qs.set("page", String(filters.page));
+  return `/api/browse?${qs.toString()}`;
+}
+
+/** JSON endpoint for the page-level search inside a browse tab. */
+export function searchApiPath(query: string, type: BrowseType): string {
+  const qs = new URLSearchParams({ q: query });
+  if (type !== "all") qs.set("type", type);
+  return `/api/search?${qs.toString()}`;
+}
+
 export function browseHref(
   filters: BrowseFilters,
   patch: Partial<BrowseFilters> = {}
